@@ -1,12 +1,12 @@
-# 奶蛋蛙桌宠
+# Naiwa-Naiwa · 奶蛋蛙桌宠
 
 打字时陪你敲，移动鼠标时也跟着动。标准奶蛋、奶蛙和小奶蛙随时可以换班。
 
 ## 下载
 
-- [Windows x64 安装版 · 0.2.0 预览](https://github.com/liuguang1125/naiwa-desktop-pet-downloads/releases/download/v0.2.0-preview/Naidanwa-0.2.0-preview-Windows-x64-setup.exe)
-- [Windows x64 免安装 ZIP · 0.1.0 预览](https://github.com/liuguang1125/naiwa-desktop-pet-downloads/releases/download/v0.1.0-preview/Naidanwa-Windows-x64.zip)
-- [全部版本、更新说明和 SHA-256 校验值](https://github.com/liuguang1125/naiwa-desktop-pet-downloads/releases)
+- [Windows x64 安装版 · 0.2.0 预览](https://github.com/liuguang1125/Naiwa-Naiwa/releases/download/v0.2.0-preview/Naidanwa-0.2.0-preview-Windows-x64-setup.exe)
+- [Windows x64 免安装 ZIP · 0.1.0 预览](https://github.com/liuguang1125/Naiwa-Naiwa/releases/download/v0.1.0-preview/Naidanwa-Windows-x64.zip)
+- [全部版本、更新说明和 SHA-256 校验值](https://github.com/liuguang1125/Naiwa-Naiwa/releases)
 
 ## 动作演示
 
