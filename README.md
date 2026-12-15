@@ -26,13 +26,26 @@
 
 ## 下载与安装
 
-**当前下载：[v0.4.1 原版预览（Windows 10 / 11，64 位）](https://github.com/naidanwa/Naiwa-Naiwa/releases/tag/v0.4.1-preview)。** Windows 7 和 Mac 暂未开放下载。
+**当前版本：v0.4.1 预览。** 选你电脑对应的包：
+
+| 你的电脑 | 下载 |
+| --- | --- |
+| Windows 10 / 11（64 位） | [下载安装包](https://github.com/naidanwa/Naiwa-Naiwa/releases/download/v0.4.1-preview/Naidanwa-0.4.1-preview-Windows-x64-setup.exe) |
+| Windows 7 SP1（64 位） | [下载免安装预览包](https://github.com/naidanwa/Naiwa-Naiwa/releases/download/v0.4.1-preview/Naidanwa-0.4.1-preview-Windows7-SP1-x64-portable.zip) |
+| Mac（苹果芯片，macOS 13 及以上） | [下载 Apple 芯片预览包](https://github.com/naidanwa/Naiwa-Naiwa/releases/download/v0.4.1-preview/Naiwa-Mac-0.4.1-preview-arm64.zip) |
+| Mac（Intel 芯片，macOS 13 及以上） | [下载 Intel 预览包](https://github.com/naidanwa/Naiwa-Naiwa/releases/download/v0.4.1-preview/Naiwa-Mac-0.4.1-preview-x64.zip) |
+
+**Win10 / 11：**
 
 1. 点页面上方的「直接下载」，打开下载好的安装文件。
 2. 想从桌面打开，就在安装时勾选「创建桌面快捷方式」。没勾选也可以在开始菜单搜索「奶蛋蛙桌宠」。
 3. 打开后，**右键点桌宠**，就能看到控制面板。
 
-安装包尚未签名，请从这个仓库下载。GitHub 发布页里的 `Source code` 是源码，想直接安装请下载 `setup.exe`。
+**Win7：** 完整解压后运行 `Start-Naiwa-Win7.cmd`。需要 .NET Framework 4.8。
+
+**Mac：** 把 ZIP 原样传到 Mac 再解压。预览版暂不支持全局键鼠联动，未做 Apple 公证。
+
+Win7 和 Mac 已通过云端构建与文件检查，尚未在实机启动。安装包请从本仓库下载；`Source code` 是源码，不是安装包。
 
 ## 更新与反馈
 
