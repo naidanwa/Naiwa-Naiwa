@@ -1,0 +1,36 @@
+name: Windows sample and update checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'windows/**'
+      - '.github/workflows/sample-check.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  check-windows:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Generate independent diagnostic assets
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund --no-save --package-lock=false '@napi-rs/canvas@0.1.100'
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency install failed' }
+          node tools/MakeDemo.cjs demo-run
+          if ($LASTEXITCODE -ne 0) { throw 'Sample generation failed' }
+      - name: Compile isolated x64 build and check update UI offscreen
+        run: |
+          .\源码\Build.ps1 -ModernPreview -OutputPath (Join-Path $PWD 'demo-run\Naiwa-Demo.exe')
+          if (!(Test-Path -LiteralPath 'demo-run\Naiwa-Demo.exe.config')) { throw 'Runtime config missing' }
+          .\验收\Check-Updates.ps1
+

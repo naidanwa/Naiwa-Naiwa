@@ -1,0 +1,38 @@
+# Generated builds and test assets
+node_modules/
+demo-run/
+approved-runtime/
+fresh-output/
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.pdb
+*.exe
+*.exe.config
+*.dll
+*.zip
+*.7z
+*.log
+# Keep production media and local profiles out of source snapshots
+素材/
+角色/
+*.mp4
+*.mov
+*.png
+*.ico
+*.wav
+*.frames
+*.pbgra.gz
+position.*
+*.companion
+*.updates
+# Private signing material and credentials
+*.pfx
+*.p12
+*.pem
+*.key
+*.snk
+.env
+.env.*

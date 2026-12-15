@@ -1,0 +1,12 @@
+{
+  "name": "naiwa-naidan-demo-tools",
+  "private": true,
+  "license": "MIT",
+  "description": "Procedural test resources for the Windows example build",
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "0.1.100"
+  }
+}
