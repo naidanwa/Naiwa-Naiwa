@@ -8,10 +8,13 @@ $profilePath = Join-Path $env:LOCALAPPDATA 'NaidanDesktopPet'
 $appId = '{C83B0E31-8CCE-4528-AA48-B65CD48D4DA6}_is1'
 $reg = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$appId"
 $systemReg = @("HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$appId","HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\$appId")
-$desk = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) '奶蛙桌宠.lnk'
-$menu = Join-Path ([Environment]::GetFolderPath('Programs')) '奶蛙桌宠\奶蛙桌宠.lnk'
+$desktopDirs = @('DesktopDirectory','CommonDesktopDirectory') | ForEach-Object { [Environment]::GetFolderPath($_) } | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -Unique
+$menuDirs = @('Programs','CommonPrograms') | ForEach-Object { [Environment]::GetFolderPath($_) } | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -Unique
+if (!$desktopDirs -or !$menuDirs) { throw 'Runner shell folders are missing.' }
+$oldDesktop=@(Get-ChildItem -LiteralPath $desktopDirs -Filter '*.lnk' -File | ForEach-Object FullName)
+$oldMenu=@(Get-ChildItem -LiteralPath $menuDirs -Filter '*.lnk' -File -Recurse | ForEach-Object FullName)
 $defaultDir = Join-Path $env:LOCALAPPDATA 'Programs\NaidanDesktopPet'
-if ((@($profilePath,$reg,$desk,$menu,$defaultDir) + $systemReg) | Where-Object { Test-Path -LiteralPath $_ }) { throw 'Unexpected stale app or profile; refusing to touch it.' }
+if ((@($profilePath,$reg,$defaultDir) + $systemReg) | Where-Object { Test-Path -LiteralPath $_ }) { throw 'Unexpected stale app or profile; refusing to touch it.' }
 $setup = @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART')
 $ws = New-Object -ComObject WScript.Shell
 Add-Type -TypeDefinition @'
@@ -53,19 +56,35 @@ function Verify-Install([string]$InstallDir) {
     foreach ($name in @('奶蛙桌宠.exe','奶蛙桌宠.exe.config','LICENSE','THIRD_PARTY_NOTICES.md','先看这里.txt','素材\body-standard.png')) {
         if (!(Test-Path -LiteralPath (Join-Path $InstallDir $name) -PathType Leaf)) { throw "Missing installed file: $name" }
     }
-    foreach ($link in @($desk,$menu)) {
-        if (!(Test-Path -LiteralPath $link -PathType Leaf) -or $ws.CreateShortcut($link).TargetPath -ne $app) { throw "Bad shortcut: $link" }
+    $newDesk=@(Get-ChildItem -LiteralPath $desktopDirs -Filter '*.lnk' -File | Where-Object { $_.FullName -notin $oldDesktop })
+    $newMenu=@(Get-ChildItem -LiteralPath $menuDirs -Filter '*.lnk' -File -Recurse | Where-Object { $_.FullName -notin $oldMenu })
+    if ($newDesk.Count -ne 1 -or $newMenu.Count -ne 1) {
+        foreach ($log in (Get-ChildItem -LiteralPath $Work -Filter '*.log')) {
+            Select-String -LiteralPath $log.FullName -Pattern 'Creating shortcut|Creating the shortcut|\.lnk|Selected tasks|Installation process succeeded' | Select-Object -First 14 -ExpandProperty Line | Write-Host
+        }
+        throw "Expected one new desktop and one Start menu shortcut; found $($newDesk.Count) desktop and $($newMenu.Count) Start menu."
+    }
+    foreach ($link in @($newDesk[0].FullName,$newMenu[0].FullName)) {
+        $reported=($ws.CreateShortcut($link)).TargetPath
+        Write-Host "Installed shortcut: $link; COM target reported: $(if ($reported) { 'yes' } else { 'no (verify with actual launch)' })"
+        # On some noninteractive runners shell-link COM returns an empty path.
+        # A reported target must resolve to the intended executable; both actual
+        # launches are checked by PID and installed executable path below.
+        if ($reported) {
+            $resolved=Resolve-Path -LiteralPath ([Environment]::ExpandEnvironmentVariables($reported)) -ErrorAction SilentlyContinue
+            if (!$resolved -or $resolved.Path -ne (Resolve-Path -LiteralPath $app).Path) { throw "Shortcut target differs from installed executable: $link => $reported" }
+        }
     }
     $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
     & $ps -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Verify-Version.ps1') $app | Write-Host
     if ($LASTEXITCODE -ne 0) { throw 'Installed version verification failed.' }
-    return $app
+    return [pscustomobject]@{App=$app; Desktop=$newDesk[0].FullName; Menu=$newMenu[0].FullName}
 }
-function Verify-Launch([string]$App,[bool]$WithPanel) {
+function Verify-Launch([string]$App,[string]$Shortcut,[bool]$WithPanel) {
     $p=$null
     try {
         if ($WithPanel) { $p=Start-Process -PassThru -FilePath $App -WorkingDirectory (Split-Path -Parent $App) -ArgumentList '--settings' }
-        else { Start-Process -FilePath $desk }
+        else { Start-Process -FilePath $Shortcut }
         $limit=[DateTime]::UtcNow.AddSeconds(25)
         $pet=[IntPtr]::Zero
         $panel=[IntPtr]::Zero
@@ -81,11 +100,11 @@ function Verify-Launch([string]$App,[bool]$WithPanel) {
         if (![NaiwaSmokeWindow]::Close($pet) -or !$p.WaitForExit(12000) -or $p.ExitCode -ne 0) { throw 'Pet could not close cleanly.' }
     } finally { if ($p -and !$p.HasExited) { $p.Kill() } }
 }
-function Run-Uninstall([string]$Dir,[string]$Name) {
+function Run-Uninstall([string]$Dir,[string]$Name,$Links) {
     $uninstaller = Join-Path $Dir 'unins000.exe'
     if ((Get-ItemProperty -LiteralPath $reg).UninstallString.Trim('"') -ne $uninstaller) { throw 'Unexpected uninstall path.' }
     Run-Setup $uninstaller ($setup + ('/LOG="{0}\{1}.log"' -f $Work,$Name))
-    if (@($reg,$desk,$menu,(Join-Path $Dir '奶蛙桌宠.exe')) | Where-Object { Test-Path -LiteralPath $_ }) { throw 'Application or links left after uninstall.' }
+    if (@($reg,$Links.Desktop,$Links.Menu,(Join-Path $Dir '奶蛙桌宠.exe')) | Where-Object { Test-Path -LiteralPath $_ }) { throw 'Application or links left after uninstall.' }
 }
 function Get-ProfileHashes([string]$Folder) {
     $hashes=@{}
@@ -97,9 +116,11 @@ function Compare-Profile([hashtable]$Before) {
     foreach ($name in $Before.Keys) { if ($Before[$name] -ne $now[$name]) { throw "Installer changed profile: $name" } }
 }
 $fresh=Join-Path $Work 'install-fresh'
-Run-Setup $Installer ($setup + ('/DIR="{0}"' -f $fresh) + '/TASKS=desktopicon' + ('/LOG="{0}\fresh.log"' -f $Work))
-Verify-Launch (Verify-Install $fresh) $false
-Run-Uninstall $fresh 'fresh-uninstall'
+Run-Setup $Installer ($setup + ('/DIR="{0}"' -f $fresh) + '/MERGETASKS=desktopicon' + ('/LOG="{0}\fresh.log"' -f $Work))
+$freshLinks=Verify-Install $fresh
+Verify-Launch $freshLinks.App $freshLinks.Desktop $false
+Verify-Launch $freshLinks.App $freshLinks.Menu $false
+Run-Uninstall $fresh 'fresh-uninstall' $freshLinks
 if (!(Test-Path -LiteralPath (Join-Path $profilePath 'position.txt') -PathType Leaf)) { throw 'Missing fresh launch settings after uninstall.' }
 Move-Item -LiteralPath $profilePath -Destination (Join-Path $Work 'fresh-profile')
 $oldName='Naidanwa-0.2.0-preview-Windows-x64-setup.exe'
@@ -107,7 +128,7 @@ $old=Join-Path $Work $oldName
 Invoke-WebRequest -Uri "https://github.com/naidanwa/Naiwa-Naiwa/releases/download/v0.2.0-preview/$oldName" -MaximumRedirection 3 -MaximumRetryCount 1 -TimeoutSec 50 -OutFile $old
 if ((Get-FileHash -LiteralPath $old -Algorithm SHA256).Hash -ne '5cf735bb5d2e827b65404e66ce9233adbeb7e637ce00e194a9fba50c266f742f') { throw 'Previous installer hash mismatch; refusing to run it.' }
 $upgrade=Join-Path $Work 'install-upgrade'
-Run-Setup $old ($setup + ('/DIR="{0}"' -f $upgrade) + '/TASKS=desktopicon' + ('/LOG="{0}\old.log"' -f $Work))
+Run-Setup $old ($setup + ('/DIR="{0}"' -f $upgrade) + '/MERGETASKS=desktopicon' + ('/LOG="{0}\old.log"' -f $Work))
 $legacy=Get-ItemProperty -LiteralPath $reg
 if ($legacy.DisplayVersion -ne '0.2.0-preview' -or $legacy.InstallLocation.TrimEnd('\') -ne $upgrade) { throw 'Legacy AppId, per-user scope or version not confirmed.' }
 $fixture=Join-Path $Work 'profile-fixture'
@@ -123,14 +144,17 @@ $before=Get-ProfileHashes $fixture
 Run-Setup $Installer ($setup + ('/LOG="{0}\upgrade.log"' -f $Work))
 Compare-Profile $before
 if ((Get-ItemProperty -LiteralPath $reg).UninstallString -ne $legacy.UninstallString -or (Test-Path -LiteralPath $defaultDir)) { throw 'Upgrade created a second install or changed uninstaller.' }
-Verify-Launch (Verify-Install $upgrade) $true
+$upgradeLinks=Verify-Install $upgrade
+Verify-Launch $upgradeLinks.App $upgradeLinks.Desktop $false
+Verify-Launch $upgradeLinks.App $upgradeLinks.Menu $false
+Verify-Launch $upgradeLinks.App '' $true
 $after=Get-Content -LiteralPath (Join-Path $profilePath 'position.txt')
 foreach ($i in 3,4,5,6,7,8,9,10,11,12,15,16,17,18,19) { if ($after[$i] -cne $settings[$i]) { throw "App changed user setting at position $i" } }
 $journal=Get-Content -LiteralPath (Join-Path $profilePath 'position.companion')
 if ($journal[1] -ne '8' -or $journal[3] -ne '75' -or $journal[4] -ne '26') { throw 'Journal totals lost.' }
 if ((Get-ProfileHashes $profilePath)['position.updates'] -ne $before['position.updates']) { throw 'Update opt-out changed.' }
 $beforeUninstall=Get-ProfileHashes $profilePath
-Run-Uninstall $upgrade 'upgrade-uninstall'
+Run-Uninstall $upgrade 'upgrade-uninstall' $upgradeLinks
 Compare-Profile $beforeUninstall
 if ((Get-FileHash -LiteralPath $Installer -Algorithm SHA256).Hash -ne $ExpectedSha256) { throw 'Candidate changed during testing.' }
 Write-Output 'Passed install, shortcut, launch, same-AppId upgrade, panel startup, profile preservation and uninstall.'

@@ -37,15 +37,31 @@ jobs:
           node tools/MakeDemo.cjs demo-run
           if ($LASTEXITCODE -ne 0) { throw 'Demo fixture generation failed' }
           .\验收\Check-Updates.ps1
-      - name: Build exact candidate and test fresh install and 0.2.0 upgrade
+      - name: Compile the exact original-art installer
+        run: |
+          try {
+            $out=Join-Path $env:RUNNER_TEMP 'verified-preview'
+            $work=Join-Path $env:RUNNER_TEMP 'candidate-build'
+            $compiler=Join-Path $env:RUNNER_TEMP 'verified-inno-6.7.4\ISCC.exe'
+            .\tools\release\Build-Preview.ps1 -Iscc $compiler -Work $work -Output $out
+          } catch {
+            $errorText=$_.Exception.Message.Replace('%','%25').Replace([string][char]13,'%0D').Replace([string][char]10,'%0A')
+            Write-Host "::error::Build verification: $errorText"
+            throw
+          }
+      - name: Test the exact installer, fresh install and 0.2.0 upgrade
         run: |
           $out=Join-Path $env:RUNNER_TEMP 'verified-preview'
           $work=Join-Path $env:RUNNER_TEMP 'candidate-build'
-          $compiler=Join-Path $env:RUNNER_TEMP 'verified-inno-6.7.4\ISCC.exe'
-          .\tools\release\Build-Preview.ps1 -Iscc $compiler -Work $work -Output $out
           $candidate=Join-Path $out $env:SETUP_NAME
           $sha=(Get-FileHash -LiteralPath $candidate -Algorithm SHA256).Hash.ToLowerInvariant()
-          .\tools\release\Test-Installer.ps1 -Installer $candidate -ExpectedSha256 $sha -Work (Join-Path $env:RUNNER_TEMP 'candidate-smoke')
+          try {
+            .\tools\release\Test-Installer.ps1 -Installer $candidate -ExpectedSha256 $sha -Work (Join-Path $env:RUNNER_TEMP 'candidate-smoke')
+          } catch {
+            $errorText=$_.Exception.Message.Replace('%','%25').Replace([string][char]13,'%0D').Replace([string][char]10,'%0A')
+            Write-Host "::error::Lifecycle verification: $errorText"
+            throw
+          }
           $approvedPack=(Get-FileHash -LiteralPath (Join-Path $work 'ART_RELEASE.json') -Algorithm SHA256).Hash.ToLowerInvariant()
           [ordered]@{
             schema=1
