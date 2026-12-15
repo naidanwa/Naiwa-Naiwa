@@ -27,7 +27,7 @@ public static class NaiwaSmokeWindow {
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hwnd);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern int GetWindowText(IntPtr hwnd,StringBuilder text,int length);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint pid);
-    [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr hwnd,uint msg,IntPtr wp,IntPtr lp);
+    [DllImport("user32.dll",SetLastError=true)] private static extern bool PostMessage(IntPtr hwnd,uint msg,IntPtr wp,IntPtr lp);
     public static IntPtr Find(int target,string title) {
         var found=IntPtr.Zero;
         EnumWindows((h,s) => {
@@ -40,7 +40,7 @@ public static class NaiwaSmokeWindow {
         },IntPtr.Zero);
         return found;
     }
-    public static bool Close(IntPtr hwnd) { return PostMessage(hwnd,0x0010,IntPtr.Zero,IntPtr.Zero); }
+    public static int AskClose(IntPtr hwnd) { return PostMessage(hwnd,0x0010,IntPtr.Zero,IntPtr.Zero) ? 0 : Marshal.GetLastWin32Error(); }
 }
 '@
 function Run-Setup([string]$File,[string[]]$Arguments) {
@@ -82,6 +82,8 @@ function Verify-Install([string]$InstallDir) {
 }
 function Verify-Launch([string]$App,[string]$Shortcut,[bool]$WithPanel) {
     $p=$null
+    $held=[IntPtr]::Zero
+    $launchTime=Get-Date
     try {
         if ($WithPanel) { $p=Start-Process -PassThru -FilePath $App -WorkingDirectory (Split-Path -Parent $App) -ArgumentList '--settings' }
         else { Start-Process -FilePath $Shortcut }
@@ -92,13 +94,31 @@ function Verify-Launch([string]$App,[string]$Shortcut,[bool]$WithPanel) {
             Start-Sleep -Milliseconds 250
             if (!$p) { $p=Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $App } | Select-Object -First 1 }
             if (!$p) { continue }
+            # Get-Process objects for ShellExecute/.lnk launches do not initially
+            # hold a handle. Retain it before close so WaitForExit/ExitCode may
+            # read the same process even after its window/PID become unavailable.
+            if ($held -eq [IntPtr]::Zero) { $held=$p.Handle }
             if ($p.HasExited) { throw "Pet exited unexpectedly: $($p.ExitCode)" }
             $pet=[NaiwaSmokeWindow]::Find($p.Id,'奶蛙桌宠')
             if ($WithPanel) { $panel=[NaiwaSmokeWindow]::Find($p.Id,'奶蛙桌宠控制面板') }
         } until ([DateTime]::UtcNow -gt $limit -or ($pet -ne [IntPtr]::Zero -and (!$WithPanel -or $panel -ne [IntPtr]::Zero)))
         if ($pet -eq [IntPtr]::Zero -or ($WithPanel -and $panel -eq [IntPtr]::Zero)) { throw 'Expected WPF window not visible.' }
-        if (![NaiwaSmokeWindow]::Close($pet) -or !$p.WaitForExit(12000) -or $p.ExitCode -ne 0) { throw 'Pet could not close cleanly.' }
-    } finally { if ($p -and !$p.HasExited) { $p.Kill() } }
+        Write-Host "Visible app HWND=$pet; pid=$($p.Id); testing WM_CLOSE."
+        $errorCode=[NaiwaSmokeWindow]::AskClose($pet)
+        if ($errorCode -ne 0) { throw "Pet WM_CLOSE failed to queue; Win32 error $errorCode." }
+        if (!$p.WaitForExit(12000)) { throw "Pet ignored WM_CLOSE for 12 seconds; pid=$($p.Id)." }
+        $status=$p.ExitCode
+        if ($null -eq $status) { throw "Pet closed but exit result was not available despite retained handle." }
+        if ($status -ne 0) {
+            $appFile=[IO.Path]::GetFileName($App)
+            Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=$launchTime; Id=1000,1026} -MaxEvents 12 -ErrorAction SilentlyContinue |
+                Where-Object { $_.Message -and $_.Message.Contains($appFile) } |
+                Select-Object -First 3 |
+                ForEach-Object { Write-Host ('Runtime event '+$_.Id+': '+($_.Message -replace '[\r\n]+',' ').Substring(0,[Math]::Min(750,($_.Message -replace '[\r\n]+',' ').Length))) }
+            throw "Pet exited following WM_CLOSE with nonzero status: $status."
+        }
+        Write-Host 'Pet closed through WM_CLOSE with exit code 0.' 
+    } finally { if ($p) { if (!$p.HasExited) { $p.Kill() }; $p.Dispose() } }
 }
 function Run-Uninstall([string]$Dir,[string]$Name,$Links) {
     $uninstaller = Join-Path $Dir 'unins000.exe'
