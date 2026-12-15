@@ -35,13 +35,18 @@ Compression=lzma2
 SolidCompression=yes
 
 [Languages]
+#ifdef UseVendorChinese
 Name: "chinesesimp"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
+#endif
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
+#ifdef UseVendorChinese
 chinesesimp.DesktopTask=创建桌面快捷方式
-english.DesktopTask=Create a desktop shortcut
 chinesesimp.MissingFramework=请先从 Microsoft 官网安装 .NET Framework 4.8 或更新版本，再重新打开本安装包。
+
+#endif
+english.DesktopTask=Create a desktop shortcut
 english.MissingFramework=Install .NET Framework 4.8 or later from Microsoft, then reopen this installer.
 
 [Tasks]

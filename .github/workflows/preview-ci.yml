@@ -1,0 +1,71 @@
+name: Verify Windows preview installer
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'windows/**'
+      - 'LICENSE'
+      - 'THIRD_PARTY_NOTICES.md'
+      - '.github/workflows/preview-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    if: github.repository == 'naidanwa/Naiwa-Naiwa' && github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 18
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: windows
+    env:
+      SETUP_NAME: Naidanwa-0.4.0-preview-Windows-x64-setup.exe
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Install pinned generator dependencies and compiler
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw 'npm ci failed' }
+          .\tools\release\Install-Compiler.ps1 -Path (Join-Path $env:RUNNER_TEMP 'verified-inno-6.7.4')
+      - name: Test release filtering and control panel
+        run: |
+          node tools/MakeDemo.cjs demo-run
+          if ($LASTEXITCODE -ne 0) { throw 'Demo fixture generation failed' }
+          .\验收\Check-Updates.ps1
+      - name: Build exact candidate and test fresh install and 0.2.0 upgrade
+        run: |
+          $out=Join-Path $env:RUNNER_TEMP 'verified-preview'
+          $work=Join-Path $env:RUNNER_TEMP 'candidate-build'
+          $compiler=Join-Path $env:RUNNER_TEMP 'verified-inno-6.7.4\ISCC.exe'
+          .\tools\release\Build-Preview.ps1 -Iscc $compiler -Work $work -Output $out
+          $candidate=Join-Path $out $env:SETUP_NAME
+          $sha=(Get-FileHash -LiteralPath $candidate -Algorithm SHA256).Hash.ToLowerInvariant()
+          .\tools\release\Test-Installer.ps1 -Installer $candidate -ExpectedSha256 $sha -Work (Join-Path $env:RUNNER_TEMP 'candidate-smoke')
+          $approvedPack=(Get-FileHash -LiteralPath (Join-Path $work 'ART_RELEASE.json') -Algorithm SHA256).Hash.ToLowerInvariant()
+          [ordered]@{
+            schema=1
+            result='passed'
+            repository=$env:GITHUB_REPOSITORY
+            sha=$env:GITHUB_SHA
+            run_id=$env:GITHUB_RUN_ID
+            run_attempt=$env:GITHUB_RUN_ATTEMPT
+            tag='v0.4.0-preview'
+            artifact=$env:SETUP_NAME
+            sha256=$sha
+            art_manifest_sha256=$approvedPack
+          } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $out 'verified.json') -Encoding utf8NoBOM
+          "$sha  $env:SETUP_NAME" | Set-Content -LiteralPath (Join-Path $out 'SHA256SUMS.txt') -Encoding utf8NoBOM
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value @('### Verified preview installer',"Commit: $env:GITHUB_SHA","Run: $env:GITHUB_RUN_ID","SHA-256: $sha",'Use these exact values in the separate publish workflow only after reviewing the content.')
+      - name: Preserve tested artifact, not a GitHub Release
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: verified-windows-preview-v0.4.0-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/verified-preview/*
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: false

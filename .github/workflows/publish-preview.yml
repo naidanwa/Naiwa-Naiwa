@@ -1,0 +1,187 @@
+name: Publish the verified Windows preview
+on:
+  push:
+    branches: [main]
+    paths: ['.github/release-intent/v0.4.0-preview.json']
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Successful Verify Windows preview installer run ID'
+        required: true
+        type: string
+      commit_sha:
+        description: 'Full tested main commit SHA'
+        required: true
+        type: string
+      setup_sha256:
+        description: 'Exact candidate SHA-256 from the selected run summary'
+        required: true
+        type: string
+      approve_preview:
+        description: 'Publish v0.4.0-preview, not a stable release'
+        default: false
+        required: true
+        type: boolean
+
+permissions: {}
+
+concurrency:
+  group: publish-preview-v0.4.0
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.repository == 'naidanwa/Naiwa-Naiwa' && github.ref == 'refs/heads/main' && github.actor == 'naidanwa' && github.triggering_actor == 'naidanwa' && (github.event_name == 'push' || inputs.approve_preview)
+    permissions:
+      actions: read
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    env:
+      MANUAL_RUN: ${{ inputs.run_id }}
+      MANUAL_COMMIT: ${{ inputs.commit_sha }}
+      MANUAL_HASH: ${{ inputs.setup_sha256 }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      # No checkout, build, installation or executable from the read-only CI run.
+      # Only fixed workflow commands handle the three expected artifact files as data.
+      - name: Require explicit owner intent and exact tested parent
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo=naidanwa/Naiwa-Naiwa
+          intent=.github/release-intent/v0.4.0-preview.json
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            RUN_ID="$MANUAL_RUN"
+            EXPECTED_COMMIT="$MANUAL_COMMIT"
+            EXPECTED_HASH="$MANUAL_HASH"
+            [[ "$EXPECTED_COMMIT" == "$GITHUB_SHA" ]]
+          else
+            # Only an owner push of a one-file, one-parent commit is accepted.
+            # The deliberate intent commit itself has no code/workflow changes.
+            change="$(gh api "repos/$repo/commits/$GITHUB_SHA")"
+            jq -e --arg file "$intent" '
+              (.parents|length)==1 and (.files|length)==1 and
+              .files[0].filename==$file and .files[0].status=="added"
+            ' <<< "$change" >/dev/null
+            settings="$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/$repo/contents/$intent?ref=$GITHUB_SHA")"
+            [[ "${#settings}" -le 512 ]]
+            jq -e 'type=="object" and keys==["commit_sha","run_id","setup_sha256","tag"] and .tag=="v0.4.0-preview" and
+              ([.commit_sha,.run_id,.setup_sha256]|all(type=="string"))' <<< "$settings" >/dev/null
+            RUN_ID="$(jq -er .run_id <<< "$settings")"
+            EXPECTED_COMMIT="$(jq -er .commit_sha <<< "$settings")"
+            EXPECTED_HASH="$(jq -er .setup_sha256 <<< "$settings")"
+            [[ "$EXPECTED_COMMIT" == "$(jq -er '.parents[0].sha' <<< "$change")" ]]
+          fi
+          [[ "$RUN_ID" =~ ^[1-9][0-9]{0,17}$ ]]
+          [[ "$EXPECTED_COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$EXPECTED_HASH" =~ ^[0-9a-f]{64}$ ]]
+          printf 'RUN_ID=%s\nEXPECTED_COMMIT=%s\nEXPECTED_HASH=%s\n' "$RUN_ID" "$EXPECTED_COMMIT" "$EXPECTED_HASH" >> "$GITHUB_ENV"
+      - name: Verify successful CI provenance and artifact bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[1-9][0-9]{0,17}$ ]]
+          [[ "$EXPECTED_COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$EXPECTED_HASH" =~ ^[0-9a-f]{64}$ ]]
+          repo=naidanwa/Naiwa-Naiwa
+          run="$(gh api "repos/$repo/actions/runs/$RUN_ID")"
+          jq -e --arg repo "$repo" --arg sha "$EXPECTED_COMMIT" --arg id "$RUN_ID" '
+            (.id|tostring)==$id and .conclusion=="success" and .status=="completed" and
+            .path==".github/workflows/preview-ci.yml" and .head_branch=="main" and .head_sha==$sha and
+            .repository.full_name==$repo and .head_repository.full_name==$repo and
+            (.event=="push" or .event=="workflow_dispatch")
+          ' <<< "$run" >/dev/null
+          attempt="$(jq -er .run_attempt <<< "$run")"
+          [[ "$attempt" =~ ^[1-9][0-9]*$ ]]
+          name="verified-windows-preview-v0.4.0-run-$RUN_ID-attempt-$attempt"
+          # Never unpack arbitrary paths in a privileged job. Fetch only the selected
+          # GitHub Actions asset and read only exact relative filenames from the ZIP.
+          artifact="$(gh api "repos/$repo/actions/runs/$RUN_ID/artifacts?name=$name")"
+          jq -e --arg name "$name" '.total_count==1 and .artifacts[0].expired==false and .artifacts[0].name==$name and .artifacts[0].size_in_bytes>0 and .artifacts[0].size_in_bytes<=268435456' <<< "$artifact" >/dev/null
+          aid="$(jq -er '.artifacts[0].id' <<< "$artifact")"
+          [[ "$aid" =~ ^[1-9][0-9]*$ ]]
+          export ATTEMPT="$attempt"
+          gh api "repos/$repo/actions/artifacts/$aid/zip" > "$RUNNER_TEMP/verified-candidate.zip"
+          python - <<'PY'
+          import hashlib, hmac, json, os, pathlib, re, zipfile
+          tmp=pathlib.Path(os.environ["RUNNER_TEMP"])
+          setup="Naidanwa-0.4.0-preview-Windows-x64-setup.exe"
+          sha=os.environ["EXPECTED_HASH"]
+          with zipfile.ZipFile(tmp/"verified-candidate.zip") as z:
+              if sorted(z.namelist())!=sorted([setup,"SHA256SUMS.txt","verified.json"]):
+                  raise ValueError("Unknown or duplicate artifact files")
+              sizes={i.filename:i.file_size for i in z.infolist()}
+              if not (0<sizes[setup]<=256*1024**2 and 0<sizes["verified.json"]<=2048 and 0<sizes["SHA256SUMS.txt"]<=200):
+                  raise ValueError("Out-of-range artifact sizes")
+              info=json.loads(z.read("verified.json"))
+              exact={"schema":1,"result":"passed","repository":"naidanwa/Naiwa-Naiwa","sha":os.environ["EXPECTED_COMMIT"],
+                     "run_id":os.environ["RUN_ID"],"run_attempt":os.environ["ATTEMPT"],"tag":"v0.4.0-preview",
+                     "artifact":setup,"sha256":sha,"art_manifest_sha256":info.get("art_manifest_sha256")}
+              if (info!=exact or not re.fullmatch(r"[a-f0-9]{64}",str(info.get("art_manifest_sha256")))):
+                  raise ValueError("CI evidence mismatch")
+              manifest=z.read("SHA256SUMS.txt")
+              if manifest.decode("ascii").strip()!=f"{sha}  {setup}":
+                  raise ValueError("Public checksum mismatch")
+              with z.open(setup) as f, (tmp/setup).open("xb") as out:
+                  digest=hashlib.sha256()
+                  count=0
+                  while block:=f.read(1024*1024):
+                      count+=len(block)
+                      if count>sizes[setup]:
+                          raise ValueError("Artifact is too large")
+                      digest.update(block)
+                      out.write(block)
+                  if count!=sizes[setup] or not hmac.compare_digest(digest.hexdigest(),sha):
+                      raise ValueError("Installer digest mismatch")
+              (tmp/"SHA256SUMS.txt").write_text(f"{sha}  {setup}\n",encoding="ascii")
+          PY
+      - name: Create new draft, verify uploaded digests, then publish prerelease
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo=naidanwa/Naiwa-Naiwa
+          tag=v0.4.0-preview
+          setup=Naidanwa-0.4.0-preview-Windows-x64-setup.exe
+          # API errors are not interpreted as "missing", and old tags/releases are never edited.
+          tags="$(gh api --paginate "repos/$repo/releases?per_page=100" --jq '.[].tag_name')"
+          while IFS= read -r existing; do
+            if [[ "$existing" == "$tag" ]]; then echo "Release or draft already exists; refusing to overwrite."; exit 1; fi
+          done <<< "$tags"
+          status="$(curl -sS --proto '=https' --max-time 20 -o "$RUNNER_TEMP/tag-status.json" -w '%{http_code}' \
+            -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$repo/git/ref/tags/$tag")"
+          [[ "$status" == 404 ]]
+          head="$(gh api "repos/$repo/git/ref/heads/main" --jq .object.sha)"
+          [[ "$head" == "$GITHUB_SHA" ]]
+          notes="$RUNNER_TEMP/public-preview-notes.txt"
+          cat > "$notes" <<'NOTES'
+          本次是 Windows 10 / 11 原生 x64 预览版，需 .NET Framework 4.8 或更新版本。新包使用原创替代美术与音效，外观和声音与早期试玩包可能不同。
+          
+          下载安装后，右键桌宠进入「通用 → 版本更新」，可检查新版本。新版只发提醒，不会自动安装；旧试玩版需手动安装一次此新版。升级前建议退出桌宠并备份 %LOCALAPPDATA%\NaidanDesktopPet。
+          
+          下载下方的 Windows x64 Setup，不要将 GitHub 自动生成的源码包当成安装程序。安装包未签名。暂不支持 Windows 7、32 位、ARM64 或 macOS。
+          NOTES
+          printf '\nSHA-256: %s\n' "$EXPECTED_HASH" >> "$notes"
+          release="$(gh api --method POST "repos/$repo/releases" -f tag_name="$tag" -f target_commitish="$EXPECTED_COMMIT" \
+            -f name='Naiwa-Naidan v0.4.0-preview · Windows x64' -f body="$(cat "$notes")" \
+            -F draft=true -F prerelease=true -f make_latest=false)"
+          rid="$(jq -er --arg tag "$tag" --arg sha "$EXPECTED_COMMIT" \
+            'select(.tag_name==$tag and .target_commitish==$sha and .draft and .prerelease and (.assets|length)==0)|.id' <<< "$release")"
+          [[ "$rid" =~ ^[1-9][0-9]*$ ]]
+          for file in "$setup" SHA256SUMS.txt; do
+            uploaded="$(curl --fail-with-body --proto '=https' --max-time 120 -sS --max-redirs 0 \
+              -H "Authorization: Bearer $GH_TOKEN" -H 'Content-Type: application/octet-stream' \
+              --data-binary "@$RUNNER_TEMP/$file" "https://uploads.github.com/repos/$repo/releases/$rid/assets?name=$file")"
+            read -r hex _ < <(sha256sum "$RUNNER_TEMP/$file")
+            jq -e --arg f "$file" --arg digest "sha256:$hex" \
+              '.name==$f and .state=="uploaded" and .digest==$digest and .size>0' <<< "$uploaded" >/dev/null
+          done
+          final="$(gh api "repos/$repo/releases/$rid")"
+          jq -e --arg n "$setup" --arg sum "sha256:$EXPECTED_HASH" --arg tag "$tag" --arg sha "$EXPECTED_COMMIT" \
+            '.draft and .prerelease and .tag_name==$tag and .target_commitish==$sha and
+             ([.assets[].name]|sort)==([$n,"SHA256SUMS.txt"]|sort) and
+             any(.assets[]; .name==$n and .digest==$sum and .state=="uploaded")' <<< "$final" >/dev/null
+          public="$(gh api --method PATCH "repos/$repo/releases/$rid" -F draft=false -F prerelease=true -f make_latest=false)"
+          jq -e --arg tag "$tag" --arg url "https://github.com/$repo/releases/tag/$tag" \
+            '.draft==false and .prerelease==true and .tag_name==$tag and .html_url==$url' <<< "$public" >/dev/null
+          printf '### Published preview\nhttps://github.com/%s/releases/tag/%s\n\nSHA-256: %s\n' "$repo" "$tag" "$EXPECTED_HASH" >> "$GITHUB_STEP_SUMMARY"
