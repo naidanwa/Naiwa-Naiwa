@@ -12,6 +12,28 @@
 
 ## 桌宠演示
 
+### 奶蛙大笑接马步
+
+双击奶蛙的肚子，它会抱肚大笑，最后扎个马步。
+
+![动作预览：奶蛙抱肚起身、仰头大笑和马步出掌](docs/previews/frog-laugh-stance.webp)
+
+### 奶蛋换装
+
+颜色和衣服可以分开选。图里这套是樱花粉配云朵天使。
+
+![奶蛋换装：樱花粉搭配云朵天使](docs/previews/mac-wardrobe.webp)
+
+### 一起专注与陪伴手账
+
+选一个专注时长，让奶蛙陪你计时。平时陪伴、摸头，还能慢慢解锁手账贴纸。
+
+<img src="docs/previews/mac-focus-journal.webp" width="460" alt="专注倒计时和陪伴手账的六枚贴纸">
+
+换装和陪伴图展示的是 Mac 预览版界面。
+
+### 键盘与鼠标联动
+
 以下键鼠联动为 Windows 版演示。
 
 | 敲键盘 | 移动鼠标 |
@@ -71,4 +93,4 @@ Win7 和 Mac 的窗口显示、拖动和实际播放声音仍待实测。
 
 [本版源码](https://github.com/naidanwa/Naiwa-Naiwa/tree/v0.4.1-preview) · [开发说明](windows/BUILD.md) · [MIT 许可证](LICENSE) · [素材说明](THIRD_PARTY_NOTICES.md)
 
-自有代码按 MIT 发布。原版角色图、动画和声音随安装包提供，不随代码一起授权。感谢 [KuroCat](https://github.com/qianyiai/KuroCat) 为键鼠反馈和更新方式提供参考。
+自有代码按 MIT 发布。原版角色图、动画和声音随安装包提供，不随代码一起授权。页面展示图仅用于介绍桌宠，也不适用代码的 MIT 许可。感谢 [KuroCat](https://github.com/qianyiai/KuroCat) 为键鼠反馈和更新方式提供参考。
