@@ -2,13 +2,14 @@
 
 一只陪你敲键盘、跟着鼠标转头的 Windows 桌宠。右键点击角色打开控制面板，切换奶蛙、奶蛋和小奶蛙。
 
-**[下载 v0.4.0-preview · Windows 10/11 x64](https://github.com/naidanwa/Naiwa-Naiwa/releases/tag/v0.4.0-preview)** · [从源码构建示例](#从源码构建示例) · [版本更新说明](windows/UPDATES.md)
+**[下载 v0.4.1-preview 原版造型 · Windows 10/11 x64](https://github.com/naidanwa/Naiwa-Naiwa/releases/tag/v0.4.1-preview)** · [从源码构建示例](#从源码构建示例) · [版本更新说明](windows/UPDATES.md)
 
 ## 想直接使用？
 
 在 Releases 里展开 **Assets**，下载名字以 `-Windows-x64-setup.exe` 结尾的文件。运行安装程序，可以勾选「创建桌面快捷方式」。GitHub 自动生成的 **Source code** 压缩包是源码，不是安装包。
 
-- **v0.4.0-preview** 使用原创替换美术和音效，加入应用内更新提醒。安装包未签名；[发布页](https://github.com/naidanwa/Naiwa-Naiwa/releases/tag/v0.4.0-preview)提供 SHA-256 校验值。
+- **v0.4.1-preview** 以原版 v12 为基础，保留原版外观、动作和声音，以及应用内更新提醒。安装包未签名；[发布页](https://github.com/naidanwa/Naiwa-Naiwa/releases/tag/v0.4.1-preview)提供 SHA-256。原版素材仅随安装包分发，不纳入 MIT 源码；[对应源码](https://github.com/naidanwa/Naiwa-Naiwa/tree/v0.4.1-preview)可单独查看。
+- [v0.4.0-preview](https://github.com/naidanwa/Naiwa-Naiwa/releases/tag/v0.4.0-preview) 是使用替换素材的上一版，保留为历史下载。
 - [已有的 v0.2.0-preview](https://github.com/naidanwa/Naiwa-Naiwa/releases/tag/v0.2.0-preview) 是早期试玩版，没有新版检查功能。已有用户需要**手动安装一次带更新提醒的新版本**。
 - 下方介绍的是当前开发分支的功能。主分支提交不等于已发布安装包，请以每个 Release 的附件和说明为准。
 
