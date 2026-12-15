@@ -7,6 +7,8 @@
 #endif
 #define PetVersion "0.4.0"
 #define PetExe "奶蛙桌宠.exe"
+; Keep the published v0.2 shortcut paths stable across in-place upgrades.
+#define ShellShortcut "奶蛋蛙桌宠"
 
 [Setup]
 AppId={{C83B0E31-8CCE-4528-AA48-B65CD48D4DA6}
@@ -17,7 +19,7 @@ AppPublisher=奶蛋蛙
 AppPublisherURL=https://github.com/naidanwa/Naiwa-Naiwa
 AppUpdatesURL=https://github.com/naidanwa/Naiwa-Naiwa/releases
 DefaultDirName={localappdata}\Programs\NaidanDesktopPet
-DefaultGroupName=奶蛙桌宠
+DefaultGroupName={#ShellShortcut}
 UninstallDisplayIcon={app}\{#PetExe}
 OutputDir={#ReleaseOutput}
 OutputBaseFilename=Naidanwa-{#PetVersion}-preview-Windows-x64-setup
@@ -62,8 +64,8 @@ Source: "{#RuntimePath}\角色\*"; DestDir: "{app}\角色"; Flags: ignoreversion
 Source: "{#RuntimePath}\先看这里.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\奶蛙桌宠"; Filename: "{app}\{#PetExe}"; WorkingDir: "{app}"
-Name: "{autodesktop}\奶蛙桌宠"; Filename: "{app}\{#PetExe}"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{group}\{#ShellShortcut}"; Filename: "{app}\{#PetExe}"; WorkingDir: "{app}"
+Name: "{autodesktop}\{#ShellShortcut}"; Filename: "{app}\{#PetExe}"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\{#PetExe}"; Description: "{cm:LaunchProgram,奶蛙桌宠}"; Flags: nowait postinstall skipifsilent unchecked
