@@ -15,17 +15,14 @@ using Forms = System.Windows.Forms;
 
 internal static class Naidan
 {
-#if MODERN_PREVIEW
-    internal const string AppName = "奶蛙 · Win10 / Win11 预览";
-    internal const string DataFolder = "NaidanWindowsModernPreview";
-#elif COMPANION_PREVIEW
+#if COMPANION_PREVIEW
     internal const string AppName = "奶蛙 · 陪伴预览";
     internal const string DataFolder = "NaidanCompanionPreview";
 #else
     internal const string AppName = "奶蛙桌宠";
     internal const string DataFolder = "NaidanDesktopPet";
 #endif
-    internal const string Version = "0.4.0-preview";
+    internal const string Version = "0.4.1-preview";
     internal const int SceneSize = 240, TopClearance = 48;
     internal const double BodyCenter = 135;
     // Preserve the seated workspace, and keep the standing frog's upper body near it.
@@ -44,7 +41,7 @@ internal static class Naidan
         // This binary is a standalone preview irrespective of its filename or arguments.
         // The normal settings, mutex, export paths and instance remain untouched.
         bool acquired;
-        using (var instance = new System.Threading.Mutex(true, "Local\\" + DataFolder, out acquired))
+        using (var instance = new System.Threading.Mutex(true, "Local\\NaidanCompanionPreview", out acquired))
         {
             if (!acquired) return;
             var app = new Application();
@@ -1378,12 +1375,7 @@ internal sealed partial class PetWindow : Window
                 {
                     if (panel != null && panel == settings && panel.IsVisible) panel.Hide();
                     if (!HasWindowsMouseClicks || paused || FullscreenHidden || !IsVisible) return;
-                    bool overPet = !passthrough && source.Handle == target;
-#if MODERN_PREVIEW || MODERN_WINDOWS
-                    // Low-level hook positions are physical. WPF PointFromScreen expects our caller DPI space.
-                    if (pressed && overPet) screen = WindowsMouseClicks.ToPetScreen(source.Handle, screen);
-#endif
-                    ApplyMouseEdge(button, pressed, at, screen, overPet);
+                    ApplyMouseEdge(button, pressed, at, screen, !passthrough && source.Handle == target);
                 }));
             });
             if (!rawInput) tray.Text = Naidan.AppName + " · 按压同步不可用";
@@ -2577,13 +2569,7 @@ internal sealed class WindowsMouseClicks : IDisposable
             var screen = new ScreenPoint { X = Marshal.ReadInt32(data), Y = Marshal.ReadInt32(data, 4) };
             // Snapshot the target before focus changes or the pointer moves. Audio and rendering
             // are deferred by the receiver; the Windows callback does not run either.
-#if MODERN_PREVIEW || MODERN_WINDOWS
-            // Keep the click target lookup in the same physical coordinates as MSLLHOOKSTRUCT.
-            var target = down ? WindowFromPhysicalPoint(screen) : IntPtr.Zero;
-#else
-            var target = down ? WindowFromPoint(screen) : IntPtr.Zero;
-#endif
-            deliver(button, down, new Point(screen.X, screen.Y), target);
+            deliver(button, down, new Point(screen.X, screen.Y), down ? WindowFromPoint(screen) : IntPtr.Zero);
         }
         return CallNextHookEx(handle, code, message, data);
     }
@@ -2603,22 +2589,6 @@ internal sealed class WindowsMouseClicks : IDisposable
     private static extern IntPtr CallNextHookEx(IntPtr handle, int code, IntPtr message, IntPtr data);
     [DllImport("user32.dll")]
     private static extern IntPtr WindowFromPoint(ScreenPoint point);
-#if MODERN_PREVIEW || MODERN_WINDOWS
-    [DllImport("user32.dll")]
-    private static extern IntPtr WindowFromPhysicalPoint(ScreenPoint point);
-
-    internal static Point ToPetScreen(IntPtr petHandle, Point physical)
-    {
-        var cursor = new ScreenPoint { X = (int)physical.X, Y = (int)physical.Y };
-        // A failed transform cannot safely interpret physical coordinates as caller space.
-        // This only runs for a pet-owned click, where the current caller-space cursor is a safe fallback.
-        return PhysicalToLogicalPointForPerMonitorDPI(petHandle, ref cursor)
-            ? new Point(cursor.X, cursor.Y) : Native.Cursor();
-    }
-
-    [DllImport("user32.dll")]
-    private static extern bool PhysicalToLogicalPointForPerMonitorDPI(IntPtr hwnd, ref ScreenPoint point);
-#endif
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
     private static extern IntPtr GetModuleHandle(string name);
 }

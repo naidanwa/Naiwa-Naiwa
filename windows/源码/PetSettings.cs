@@ -296,7 +296,7 @@ internal sealed class PetSettings : Window
         var inputs = Find<StackPanel>("InputRows");
         pause = AddSwitch(inputs, "暂停同步", "暂时停止键鼠动画、气泡和桌宠音效。", pet.SetPaused);
         bubbles = AddSwitch(inputs, "显示键鼠气泡", "在角色旁短暂显示按键和中文鼠标气泡。", pet.SetBubbles);
-        sound = AddSwitch(inputs, "桌宠音效", "角色动作原声不受键鼠显示影响。", pet.SetStrikeSound);
+        sound = AddSwitch(inputs, "桌宠音效", "角色动作和换班原声不受键鼠显示影响。", pet.SetStrikeSound);
         keyboardVolume = Find<Slider>("KeyboardVolume");
         mouseVolume = Find<Slider>("MouseVolume");
         keyboardVolume.ValueChanged += (s, e) => { if (!refreshing) pet.SetKeyboardVolume((int)e.NewValue); };

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
@@ -78,40 +78,13 @@ internal sealed partial class PetWindow
         }
     }
 
-#if MODERN_PREVIEW || MODERN_WINDOWS
-    private bool WindowFrame(IntPtr hwnd, out EdgeRect rect)
-#else
     private static bool WindowFrame(IntPtr hwnd, out EdgeRect rect)
-#endif
     {
         rect = new EdgeRect();
         int cloaked;
         if (!IsWindowVisible(hwnd) || IsIconic(hwnd)
             || (DwmGetWindowAttribute(hwnd, 14, out cloaked, 4) == 0 && cloaked != 0)) return false;
-#if MODERN_PREVIEW || MODERN_WINDOWS
-        // DWM extended frames are always physical. GetWindowRect, the work area, and the pet
-        // use caller DPI space. Across monitor boundaries take that already-compatible fallback.
-        if (!GetWindowRect(hwnd, out rect)) return false;
-        var ownMonitor = MonitorFromWindow(source.Handle, 0);
-        EdgeRect physical;
-        if (ownMonitor == IntPtr.Zero || ownMonitor != MonitorFromWindow(hwnd, 0)
-            || DwmGetWindowAttribute(hwnd, 9, out physical, 16) != 0) return true;
-
-        var first = new Drawing.Point(physical.Left, physical.Top);
-        var last = new Drawing.Point(physical.Right, physical.Bottom);
-        if (PhysicalToLogicalPointForPerMonitorDPI(source.Handle, ref first) &&
-            PhysicalToLogicalPointForPerMonitorDPI(source.Handle, ref last) &&
-            first.X < last.X && first.Y < last.Y &&
-            // Avoid a race where either window crosses a monitor while the bounds are being queried.
-            MonitorFromWindow(source.Handle, 0) == ownMonitor && MonitorFromWindow(hwnd, 0) == ownMonitor &&
-            // The transformed visible frame must meet the matching logical outer rectangle.
-            first.X < rect.Right && first.Y < rect.Bottom && last.X > rect.Left && last.Y > rect.Top &&
-            Math.Abs((long)first.Y - rect.Top) <= 24)
-            rect = new EdgeRect { Left = first.X, Top = first.Y, Right = last.X, Bottom = last.Y };
-        return true;
-#else
         return DwmGetWindowAttribute(hwnd, 9, out rect, 16) == 0 || GetWindowRect(hwnd, out rect);
-#endif
     }
 
     private double FreeBaseline
@@ -220,8 +193,4 @@ internal sealed partial class PetWindow
     private static extern int GetClassName(IntPtr hwnd, StringBuilder name, int count);
     [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out EdgeRect box, int size);
     [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out int value, int size);
-#if MODERN_PREVIEW || MODERN_WINDOWS
-    [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
-    [DllImport("user32.dll")] private static extern bool PhysicalToLogicalPointForPerMonitorDPI(IntPtr hwnd, ref Drawing.Point point);
-#endif
 }

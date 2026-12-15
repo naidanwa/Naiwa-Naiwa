@@ -1,4 +1,4 @@
-﻿param([string]$OutputPath, [switch]$CompanionPreview, [switch]$ModernPreview, [string]$IconPath)
+﻿param([string]$OutputPath, [switch]$CompanionPreview, [switch]$ModernPreview)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $framework = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319'
@@ -17,7 +17,7 @@ $progress = Join-Path $PSScriptRoot 'CompanionProgress.cs'
 $shift = Join-Path $PSScriptRoot 'ShiftHandoff.cs'
 $focusSession = Join-Path $PSScriptRoot 'FocusSession.cs'
 $output = if ($OutputPath) { $OutputPath } elseif ($ModernPreview) { Join-Path $root 'Naiwa-Win10-Win11-Preview.exe' } elseif ($CompanionPreview) { Join-Path $root 'Naiwa-CompanionPreview.exe' } else { Join-Path $root '奶蛙桌宠.exe' }
-$icon = if ($IconPath) { $IconPath } else { Join-Path $root '素材\naidan.ico' }
+$icon = Join-Path $root '素材\naidan.ico'
 $flags = @(
     '/nologo', '/target:winexe', '/platform:x64', '/optimize+',
     "/out:$output", '/reference:System.Runtime.Serialization.dll', '/reference:System.Xml.dll',

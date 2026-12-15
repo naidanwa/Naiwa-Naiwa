@@ -5,7 +5,7 @@
 #ifndef ReleaseOutput
   #error Specify output directory with /DReleaseOutput=...
 #endif
-#define PetVersion "0.4.0"
+#define PetVersion "0.4.1"
 #define PetExe "奶蛙桌宠.exe"
 ; Keep the published v0.2 shortcut paths stable across in-place upgrades.
 #define ShellShortcut "奶蛋蛙桌宠"
@@ -25,6 +25,7 @@ OutputDir={#ReleaseOutput}
 OutputBaseFilename=Naidanwa-{#PetVersion}-preview-Windows-x64-setup
 ; The application icon is optional for source-only builds.
 MinVersion=10.0
+SetupArchitecture=x64
 ArchitecturesAllowed=x64os
 ArchitecturesInstallIn64BitMode=x64os
 PrivilegesRequired=lowest
@@ -59,6 +60,7 @@ Source: "{#RuntimePath}\{#PetExe}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#RuntimePath}\{#PetExe}.config"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#RuntimePath}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#RuntimePath}\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#RuntimePath}\BUNDLED_ASSETS_NOTICE.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#RuntimePath}\素材\*"; DestDir: "{app}\素材"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#RuntimePath}\角色\*"; DestDir: "{app}\角色"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#RuntimePath}\先看这里.txt"; DestDir: "{app}"; Flags: ignoreversion
