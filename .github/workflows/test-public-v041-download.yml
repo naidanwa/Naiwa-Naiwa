@@ -1,0 +1,198 @@
+name: Test public Windows v0.4.1 download
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/test-public-v041-download.yml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  public-download:
+    if: github.repository == 'naidanwa/Naiwa-Naiwa' && github.ref == 'refs/heads/main' && github.actor == 'naidanwa' && github.triggering_actor == 'naidanwa'
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - name: Download anonymously, install, launch real windows, close, uninstall
+        shell: pwsh
+        run: |
+          try {
+            $ErrorActionPreference = 'Stop'
+            if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows' -or $env:RUNNER_ARCH -ne 'X64' -or $env:GITHUB_REPOSITORY -cne 'naidanwa/Naiwa-Naiwa') { throw 'Use only the approved disposable GitHub-hosted Windows x64 runner.' }
+            if ($env:GH_TOKEN -or $env:GITHUB_TOKEN) { throw 'Download and lifecycle must not use a GitHub token.' }
+            $ExpectedSha256='bd7559e693c9d5c141f8509607020af313a563256f420d5e615148496e220d68'
+            $asset='Naidanwa-0.4.1-preview-Windows-x64-setup.exe'
+            $Work=Join-Path $env:RUNNER_TEMP 'naiwa-public-download-smoke-v041'
+            if (Test-Path -LiteralPath $Work) { throw 'Test directory must not exist.' }
+            $null=New-Item -ItemType Directory -Path $Work
+            $Installer=Join-Path $Work $asset
+            $os=Get-CimInstance Win32_OperatingSystem
+            Write-Host ("VM OS: {0}, build {1}, {2}" -f $os.Caption,$os.BuildNumber,$os.OSArchitecture)
+            Invoke-WebRequest -Uri "https://github.com/naidanwa/Naiwa-Naiwa/releases/download/v0.4.1-preview/$asset" -MaximumRedirection 3 -MaximumRetryCount 1 -TimeoutSec 70 -OutFile $Installer
+            if ((Get-Item -LiteralPath $Installer).Length -ne 29604877 -or (Get-FileHash -LiteralPath $Installer -Algorithm SHA256).Hash -ne $ExpectedSha256) { throw 'Anonymous public download length/hash mismatch; refusing to execute.' }
+            Write-Host "PASS: anonymous public download, 29,604,877 bytes, SHA-256 $ExpectedSha256"
+            $Verifier=Join-Path $Work 'Verify-Original-Version.ps1'
+            @'
+          # Invoke in x64 Windows PowerShell 5.1, the runtime matching the built app.
+          param([Parameter(Mandatory)][string]$Application)
+          $ErrorActionPreference = 'Stop'
+          $assembly = [Reflection.Assembly]::ReflectionOnlyLoadFrom($Application)
+          $flags = [Reflection.BindingFlags]'Static,NonPublic'
+          $type = $assembly.GetType('Naidan', $true)
+          if ($type.GetField('Version',$flags).GetRawConstantValue() -cne '0.4.1-preview') { throw 'Wrong embedded app version.' }
+          if ($type.GetField('DataFolder',$flags).GetRawConstantValue() -cne 'NaidanDesktopPet') { throw 'App was compiled as an isolated demo, not the official build.' }
+          if (!$assembly.GetType('ReleaseFeed',$true) -or !$assembly.GetType('UpdateSession',$true)) { throw 'Updater types missing.' }
+          Write-Output 'Verified ordinary installed runtime version 0.4.1-preview and updater.'
+          '@ | Set-Content -LiteralPath $Verifier -Encoding utf8BOM
+            $profilePath = Join-Path $env:LOCALAPPDATA 'NaidanDesktopPet'
+            $appId = '{C83B0E31-8CCE-4528-AA48-B65CD48D4DA6}_is1'
+            $reg = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$appId"
+            $systemReg = @("HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$appId","HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\$appId")
+            $desktopDirs = @('DesktopDirectory','CommonDesktopDirectory') | ForEach-Object { [Environment]::GetFolderPath($_) } | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -Unique
+            $menuDirs = @('Programs','CommonPrograms') | ForEach-Object { [Environment]::GetFolderPath($_) } | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -Unique
+            if (!$desktopDirs -or !$menuDirs) { throw 'Runner shell folders are missing.' }
+            $oldDesktop=@(Get-ChildItem -LiteralPath $desktopDirs -Filter '*.lnk' -File | ForEach-Object FullName)
+            $oldMenu=@(Get-ChildItem -LiteralPath $menuDirs -Filter '*.lnk' -File -Recurse | ForEach-Object FullName)
+            $defaultDir = Join-Path $env:LOCALAPPDATA 'Programs\NaidanDesktopPet'
+            if ((@($profilePath,$reg,$defaultDir) + $systemReg) | Where-Object { Test-Path -LiteralPath $_ }) { throw 'Unexpected stale app or profile; refusing to touch it.' }
+            $setup = @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART')
+            $ws = New-Object -ComObject WScript.Shell
+            Add-Type -TypeDefinition @'
+          using System;
+          using System.Runtime.InteropServices;
+          using System.Text;
+          public static class NaiwaSmokeWindow {
+              private delegate bool Check(IntPtr hwnd, IntPtr state);
+              [DllImport("user32.dll")] private static extern bool EnumWindows(Check fn, IntPtr state);
+              [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hwnd);
+              [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern int GetWindowText(IntPtr hwnd,StringBuilder text,int length);
+              [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint pid);
+              [DllImport("user32.dll",SetLastError=true)] private static extern bool PostMessage(IntPtr hwnd,uint msg,IntPtr wp,IntPtr lp);
+              public static IntPtr Find(int target,string title) {
+                  var found=IntPtr.Zero;
+                  EnumWindows((h,s) => {
+                      uint pid; GetWindowThreadProcessId(h,out pid);
+                      if (pid != (uint)target || !IsWindowVisible(h)) return true;
+                      var text=new StringBuilder(128); GetWindowText(h,text,text.Capacity);
+                      if (text.ToString()!=title) return true;
+                      found=h;
+                      return false;
+                  },IntPtr.Zero);
+                  return found;
+              }
+              public static int AskClose(IntPtr hwnd) { return PostMessage(hwnd,0x0010,IntPtr.Zero,IntPtr.Zero) ? 0 : Marshal.GetLastWin32Error(); }
+          }
+          '@
+            function Run-Setup([string]$File,[string[]]$Arguments) {
+                $p = Start-Process -FilePath $File -ArgumentList $Arguments -PassThru
+                if (!$p.WaitForExit(120000)) { $p.Kill(); throw "Installer timed out: $File" }
+                if ($p.ExitCode -ne 0) { throw "Installer failed ($($p.ExitCode)): $File" }
+            }
+            function Verify-Install([string]$InstallDir) {
+                $record = Get-ItemProperty -LiteralPath $reg
+                if ($record.DisplayVersion -ne '0.4.1-preview' -or $record.InstallLocation.TrimEnd('\') -ne $InstallDir) { throw 'Wrong registration or install directory.' }
+                if ($systemReg | Where-Object { Test-Path -LiteralPath $_ }) { throw 'Unexpected machine-wide installation.' }
+                $app = Join-Path $InstallDir '奶蛙桌宠.exe'
+                foreach ($name in @('奶蛙桌宠.exe','奶蛙桌宠.exe.config','LICENSE','THIRD_PARTY_NOTICES.md','先看这里.txt','素材\body-standard.png','素材\frog-laugh-v5.frames','素材\frog-upper-arms.png','素材\naidan.ico','素材\键鼠音效\frog-laugh-v2.wav','素材\键鼠音效\naidan-cheer.wav')) {
+                    if (!(Test-Path -LiteralPath (Join-Path $InstallDir $name) -PathType Leaf)) { throw "Missing installed file: $name" }
+                }
+                $newDesk=@(Get-ChildItem -LiteralPath $desktopDirs -Filter '*.lnk' -File | Where-Object { $_.FullName -notin $oldDesktop })
+                $newMenu=@(Get-ChildItem -LiteralPath $menuDirs -Filter '*.lnk' -File -Recurse | Where-Object { $_.FullName -notin $oldMenu })
+                if ($newDesk.Count -ne 1 -or $newMenu.Count -ne 1) {
+                    foreach ($log in (Get-ChildItem -LiteralPath $Work -Filter '*.log')) {
+                        Select-String -LiteralPath $log.FullName -Pattern 'Creating shortcut|Creating the shortcut|\.lnk|Selected tasks|Installation process succeeded' | Select-Object -First 14 -ExpandProperty Line | Write-Host
+                    }
+                    throw "Expected one new desktop and one Start menu shortcut; found $($newDesk.Count) desktop and $($newMenu.Count) Start menu."
+                }
+                foreach ($link in @($newDesk[0].FullName,$newMenu[0].FullName)) {
+                    $reported=($ws.CreateShortcut($link)).TargetPath
+                    Write-Host "Installed shortcut: $link; COM target reported: $(if ($reported) { 'yes' } else { 'no (verify with actual launch)' })"
+                    # On some noninteractive runners shell-link COM returns an empty path.
+                    # A reported target must resolve to the intended executable; both actual
+                    # launches are checked by PID and installed executable path below.
+                    if ($reported) {
+                        $resolved=Resolve-Path -LiteralPath ([Environment]::ExpandEnvironmentVariables($reported)) -ErrorAction SilentlyContinue
+                        if (!$resolved -or $resolved.Path -ne (Resolve-Path -LiteralPath $app).Path) { throw "Shortcut target differs from installed executable: $link => $reported" }
+                    }
+                }
+                $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+                & $ps -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $Verifier $app | Write-Host
+                if ($LASTEXITCODE -ne 0) { throw 'Installed version verification failed.' }
+                return [pscustomobject]@{App=$app; Desktop=$newDesk[0].FullName; Menu=$newMenu[0].FullName}
+            }
+            function Verify-Launch([string]$App,[string]$Shortcut,[bool]$WithPanel) {
+                $p=$null
+                $held=[IntPtr]::Zero
+                $launchTime=Get-Date
+                try {
+                    if ($WithPanel) { $p=Start-Process -PassThru -FilePath $App -WorkingDirectory (Split-Path -Parent $App) -ArgumentList '--settings' }
+                    else { Start-Process -FilePath $Shortcut }
+                    $limit=[DateTime]::UtcNow.AddSeconds(25)
+                    $pet=[IntPtr]::Zero
+                    $panel=[IntPtr]::Zero
+                    do {
+                        Start-Sleep -Milliseconds 250
+                        if (!$p) { $p=Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $App } | Select-Object -First 1 }
+                        if (!$p) { continue }
+                        # Get-Process objects for ShellExecute/.lnk launches do not initially
+                        # hold a handle. Retain it before close so WaitForExit/ExitCode may
+                        # read the same process even after its window/PID become unavailable.
+                        if ($held -eq [IntPtr]::Zero) { $held=$p.Handle }
+                        if ($p.HasExited) { throw "Pet exited unexpectedly: $($p.ExitCode)" }
+                        $pet=[NaiwaSmokeWindow]::Find($p.Id,'奶蛙桌宠')
+                        if ($WithPanel) { $panel=[NaiwaSmokeWindow]::Find($p.Id,'奶蛙桌宠控制面板') }
+                    } until ([DateTime]::UtcNow -gt $limit -or ($pet -ne [IntPtr]::Zero -and (!$WithPanel -or $panel -ne [IntPtr]::Zero)))
+                    if ($pet -eq [IntPtr]::Zero -or ($WithPanel -and $panel -eq [IntPtr]::Zero)) { throw 'Expected WPF window not visible.' }
+                    Start-Sleep -Seconds 2
+                    if ($p.HasExited -or [NaiwaSmokeWindow]::Find($p.Id,'奶蛙桌宠') -eq [IntPtr]::Zero -or ($WithPanel -and [NaiwaSmokeWindow]::Find($p.Id,'奶蛙桌宠控制面板') -eq [IntPtr]::Zero)) { throw 'Pet or settings panel did not remain alive.' }
+                    Write-Host "Visible app HWND=$pet; pid=$($p.Id); testing WM_CLOSE."
+                    $errorCode=[NaiwaSmokeWindow]::AskClose($pet)
+                    if ($errorCode -ne 0) { throw "Pet WM_CLOSE failed to queue; Win32 error $errorCode." }
+                    if (!$p.WaitForExit(12000)) { throw "Pet ignored WM_CLOSE for 12 seconds; pid=$($p.Id)." }
+                    $status=$p.ExitCode
+                    if ($null -eq $status) { throw "Pet closed but exit result was not available despite retained handle." }
+                    if ($status -ne 0) {
+                        $appFile=[IO.Path]::GetFileName($App)
+                        Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=$launchTime; Id=1000,1026} -MaxEvents 12 -ErrorAction SilentlyContinue |
+                            Where-Object { $_.Message -and $_.Message.Contains($appFile) } |
+                            Select-Object -First 3 |
+                            ForEach-Object { Write-Host ('Runtime event '+$_.Id+': '+($_.Message -replace '[\r\n]+',' ').Substring(0,[Math]::Min(750,($_.Message -replace '[\r\n]+',' ').Length))) }
+                        throw "Pet exited following WM_CLOSE with nonzero status: $status."
+                    }
+                    Write-Host 'Pet closed through WM_CLOSE with exit code 0.' 
+                } finally { if ($p) { if (!$p.HasExited) { $p.Kill() }; $p.Dispose() } }
+            }
+            function Run-Uninstall([string]$Dir,[string]$Name,$Links) {
+                $uninstaller = Join-Path $Dir 'unins000.exe'
+                if ((Get-ItemProperty -LiteralPath $reg).UninstallString.Trim('"') -ne $uninstaller) { throw 'Unexpected uninstall path.' }
+                Run-Setup $uninstaller ($setup + ('/LOG="{0}\{1}.log"' -f $Work,$Name))
+                if (@($reg,$Links.Desktop,$Links.Menu,(Join-Path $Dir '奶蛙桌宠.exe')) | Where-Object { Test-Path -LiteralPath $_ }) { throw 'Application or links left after uninstall.' }
+            }
+            
+            $fresh=Join-Path $Work 'install-fresh'
+            Run-Setup $Installer ($setup + ('/DIR="{0}"' -f $fresh) + '/MERGETASKS=desktopicon' + ('/LOG="{0}\fresh.log"' -f $Work))
+            $freshLinks=Verify-Install $fresh
+            Write-Host 'PASS: fresh per-user install, expected version, runtime files and desktop/Start menu links'
+            Verify-Launch $freshLinks.App $freshLinks.Desktop $false
+            Write-Host 'PASS: actual desktop shortcut launched expected executable and a visible WPF pet window; exit 0'
+            Verify-Launch $freshLinks.App $freshLinks.Menu $false
+            Write-Host 'PASS: actual Start menu shortcut launched expected executable and a visible WPF pet window; exit 0'
+            Verify-Launch $freshLinks.App '' $true
+            Write-Host 'PASS: installed app launched with a visible pet and settings panel; exit 0'
+            $profile=Join-Path $profilePath 'position.txt'
+            if (!(Test-Path -LiteralPath $profile -PathType Leaf)) { throw 'Graceful app exit did not write its synthetic runner settings.' }
+            $before=(Get-FileHash -LiteralPath $profile -Algorithm SHA256).Hash
+            Run-Uninstall $fresh 'fresh-uninstall' $freshLinks
+            if ((Get-FileHash -LiteralPath $profile -Algorithm SHA256).Hash -ne $before) { throw 'Uninstall changed synthetic settings.' }
+            Write-Host 'PASS: uninstall removed app entry, executable and both links without modifying runner settings'
+            Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value @(
+             '### Public v0.4.1-preview Windows x64 smoke test passed',
+             "Windows VM: $($os.Caption), build $($os.BuildNumber)",
+             "Anonymous public asset: $asset, 29604877 bytes, SHA-256 $ExpectedSha256",
+             'Fresh per-user install; desktop and Start menu shortcuts; actual WPF pet and settings windows; graceful exits; uninstall.',
+             'Asset presence was checked; on-screen appearance, human interaction, mouse/keyboard effects and sound were not audited.')
+          } catch {
+            $safe=$_.Exception.Message.Replace('%','%25').Replace([string][char]13,'%0D').Replace([string][char]10,'%0A')
+            Write-Host "::error::Public download smoke test: $safe"
+            throw
+          }
