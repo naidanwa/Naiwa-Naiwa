@@ -35,10 +35,45 @@ internal static class CheckUpdates
         catch (Exception) { rejected = true; }
         Check(rejected, "Unexpected acceptance: " + input.Substring(0, Math.Min(80, input.Length)));
     }
+    // A manual lookup explicitly shows the release in the panel, even with automatic checks off.
+    // Re-enabling reminders later must not announce that already-seen tag.
+    private static void ManualCheckWhileOff(string folder, ReleaseFeed seen)
+    {
+        var prefs = Path.Combine(folder, "manual-while-off", "updates");
+        var session = new UpdateSession(prefs, true);
+        session.SetAutomatic(false, 0);
+        Check(session.Begin(true, 1, false), "manual check from fresh opt-out");
+        session.Complete(seen, true, false, 2);
+        Check(!session.Automatic && session.Available == seen, "manual result does not enable checks");
+        session.SetAutomatic(true, 3);
+        Check(!session.CanAnnounce, "no immediate duplicate after re-enable");
+        session.ShowNotice(4);
+        Check(session.NoticeOpacity(5) == 0, "already seen release does not paint a bubble");
+
+        session = new UpdateSession(prefs, true);
+        Check(session.Automatic && session.Begin(false, 60, false), "enabled preference survives restart");
+        session.Complete(seen, true, false, 61);
+        Check(!session.CanAnnounce, "seen tag survives restart and refresh");
+        Check(session.Begin(false, 61 + 6 * 3600, false), "next scheduled check");
+        var newer = Select(Row("0.4.2-preview"));
+        session.Complete(newer, true, false, 62 + 6 * 3600);
+        Check(session.Available == newer && session.CanAnnounce, "newer tag is still announced");
+        session.ShowNotice(63 + 6 * 3600);
+        Check(!session.CanAnnounce && session.NoticeOpacity(64 + 6 * 3600) == 1,
+            "newer tag can show exactly one notice");
+    }
+
     internal static int Main(string[] args)
     {
         if (args.Length != 1 || !Path.IsPathRooted(args[0]) || Directory.Exists(args[0])) return 2;
         Directory.CreateDirectory(args[0]);
+        var nextPreview = Row("0.4.2-preview");
+        var forOldUpdater = Select(Row("0.4.1-preview") + "," + nextPreview, "0.4.1-preview");
+        Check(forOldUpdater != null && forOldUpdater.Tag == "v0.4.2-preview", "prior preview sees current release");
+        Check(forOldUpdater.FileName == "Naidanwa-0.4.2-preview-Windows-x64-setup.exe", "next release exact installer");
+        Check(Select(nextPreview, "0.4.2-preview") == null, "current candidate does not notify itself");
+        Check(Select(nextPreview.Replace("\"prerelease\":true", "\"prerelease\":false"), "0.4.1-preview") == null, "next candidate prerelease required");
+        Check(Select(nextPreview.Replace("-Windows-x64-setup.exe", "-Windows7-SP1-x64-portable.zip"), "0.4.1-preview") == null, "candidate wrong platform blocked");
         var newer = Row("0.4.1-preview");
         var candidate = Select(newer);
         Check(candidate != null && candidate.Tag == "v0.4.1-preview", "preview");
@@ -83,6 +118,7 @@ internal static class CheckUpdates
         try { ReleaseFeed.ReadBounded(new MemoryStream(new byte[1]), new CancellationToken(true)); }
         catch (OperationCanceledException) { cancelled = true; }
         Check(cancelled, "cancelled");
+        ManualCheckWhileOff(args[0], candidate);
         string prefs = Path.Combine(args[0], "position.updates");
         var state = new UpdateSession(prefs, true);
         Check(state.Automatic && !state.Begin(false, 59, false), "warmup");

@@ -9,6 +9,8 @@ $characterArt = Join-Path $PSScriptRoot 'CharacterArt.cs'
 $softBody = Join-Path $PSScriptRoot 'SoftBody.cs'
 $frogPat = Join-Path $PSScriptRoot 'FrogPatArtwork.cs'
 $settings = Join-Path $PSScriptRoot 'PetSettings.cs'
+$cursor = Join-Path $PSScriptRoot 'NaidanCursor.cs'
+$clickEffects = Join-Path $PSScriptRoot 'ClickEffects.cs'
 $smallFrog = Join-Path $PSScriptRoot 'SmallFrogArtwork.cs'
 $christmasOutfit = Join-Path $PSScriptRoot 'ChristmasOutfit.cs'
 $angelOutfit = Join-Path $PSScriptRoot 'AngelOutfit.cs'
@@ -28,7 +30,8 @@ $flags = @(
     "/reference:$framework\WPF\UIAutomationTypes.dll",
     '/reference:System.Xaml.dll', '/reference:System.Windows.Forms.dll', '/reference:System.Drawing.dll',
     $source, $deskArtwork, $keyBubble, $characterArt, $softBody, $frogPat, $settings, $smallFrog, $christmasOutfit, $angelOutfit,
-    $edges, $progress, $shift, $focusSession,
+    '/reference:System.IO.Compression.dll', '/reference:System.IO.Compression.FileSystem.dll', '/reference:System.Xml.Linq.dll',
+    $edges, $progress, $shift, $focusSession, $cursor, $clickEffects,
     (Join-Path $PSScriptRoot 'ReleaseFeed.cs'), (Join-Path $PSScriptRoot 'UpdateSession.cs'),
     (Join-Path $PSScriptRoot 'UpdateUI.cs')
 )

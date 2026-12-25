@@ -5,10 +5,27 @@
 #ifndef ReleaseOutput
   #error Specify output directory with /DReleaseOutput=...
 #endif
-#define PetVersion "0.4.1"
+#define PetVersion "0.4.2"
 #define PetExe "奶蛙桌宠.exe"
 ; Keep the published v0.2 shortcut paths stable across in-place upgrades.
 #define ShellShortcut "奶蛋蛙桌宠"
+; This release is not a source-demo installer. Do not silently omit v13 assets.
+#if !FileExists(RuntimePath + "\素材\naidan-cursors.zip")
+  #error Missing authorized v0.4.2 runtime cursor assets
+#endif
+#if !FileExists(RuntimePath + "\素材\点击特效\ArrowDown.ani")
+  #error Missing authorized v0.4.2 runtime cursor assets
+#endif
+#if !FileExists(RuntimePath + "\素材\点击特效\ArrowUp.ani")
+  #error Missing authorized v0.4.2 runtime cursor assets
+#endif
+#if !FileExists(RuntimePath + "\素材\点击特效\HandDown.ani")
+  #error Missing authorized v0.4.2 runtime cursor assets
+#endif
+#if !FileExists(RuntimePath + "\素材\点击特效\HandUp.ani")
+  #error Missing authorized v0.4.2 runtime cursor assets
+#endif
+
 
 [Setup]
 AppId={{C83B0E31-8CCE-4528-AA48-B65CD48D4DA6}

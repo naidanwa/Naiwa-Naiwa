@@ -18,6 +18,7 @@ $refs += @("/reference:$fw\WPF\WindowsBase.dll","/reference:$fw\WPF\Presentation
     "/reference:$fw\WPF\PresentationFramework.dll","/reference:$fw\WPF\UIAutomationClient.dll",
     "/reference:$fw\WPF\UIAutomationTypes.dll",'/reference:System.Xaml.dll',
     '/reference:System.Windows.Forms.dll','/reference:System.Drawing.dll',
+    '/reference:System.IO.Compression.dll','/reference:System.IO.Compression.FileSystem.dll','/reference:System.Xml.Linq.dll',
     '/define:COMPANION_PREVIEW,COMPANION_QA,MODERN_PREVIEW','/main:CheckUpdateWindow')
 $inputs = @(Get-ChildItem -LiteralPath $src -File -Filter '*.cs' | ForEach-Object { $_.FullName })
 & $compiler @refs "/out:$panel" "/win32manifest:$src\WindowsModern.manifest" @inputs $test "$PSScriptRoot\CheckUpdateWindow.cs"

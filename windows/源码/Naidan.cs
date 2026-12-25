@@ -15,14 +15,17 @@ using Forms = System.Windows.Forms;
 
 internal static class Naidan
 {
-#if COMPANION_PREVIEW
+#if MODERN_PREVIEW
+    internal const string AppName = "奶蛙 · Win10 / Win11 预览";
+    internal const string DataFolder = "NaidanWindowsModernPreview";
+#elif COMPANION_PREVIEW
     internal const string AppName = "奶蛙 · 陪伴预览";
     internal const string DataFolder = "NaidanCompanionPreview";
 #else
     internal const string AppName = "奶蛙桌宠";
     internal const string DataFolder = "NaidanDesktopPet";
 #endif
-    internal const string Version = "0.4.1-preview";
+    internal const string Version = "0.4.2-preview";
     internal const int SceneSize = 240, TopClearance = 48;
     internal const double BodyCenter = 135;
     // Preserve the seated workspace, and keep the standing frog's upper body near it.
@@ -41,7 +44,7 @@ internal static class Naidan
         // This binary is a standalone preview irrespective of its filename or arguments.
         // The normal settings, mutex, export paths and instance remain untouched.
         bool acquired;
-        using (var instance = new System.Threading.Mutex(true, "Local\\NaidanCompanionPreview", out acquired))
+        using (var instance = new System.Threading.Mutex(true, "Local\\" + DataFolder, out acquired))
         {
             if (!acquired) return;
             var app = new Application();
@@ -1323,6 +1326,7 @@ internal sealed partial class PetWindow : Window
 #else
         StrikeSound = true;
 #endif
+        ClickEffectsEnabled = true;
         LoadPosition();
         ConfigureUpdates(preferencesPath == null);
         if (CanStrike) strikes.PrewarmMouse();
@@ -1387,6 +1391,7 @@ internal sealed partial class PetWindow : Window
             appearanceSave.Stop();
             mousePoll.Stop();
             if (mouseClicks != null) mouseClicks.Dispose();
+            if (clickEffects != null) clickEffects.Close();
             if (settings != null) settings.Close();
             tray.Dispose();
             motion.EndLaugh();
@@ -1929,6 +1934,7 @@ internal sealed partial class PetWindow : Window
 
     private void ApplyMouseEdge(int button, bool down, double time, Point screen, bool overPet)
     {
+        ShowClick(button, down, time, screen);
         if (handoff != null || motion.Laughing(clock.Elapsed.TotalSeconds)) return;
         // Like KuroCat, every accepted mouse down/up gets its own sound, independently
         // of which window or sprite was clicked and without requiring a down/up pair.
@@ -2165,6 +2171,7 @@ internal sealed partial class PetWindow : Window
         if (source == null) return;
         var now = clock.Elapsed.TotalSeconds;
         CheckDesktopEdges(now);
+        if (clickEffects != null && clickEffects.Running && !CanShowClick) CancelClicks();
         if (IsVisible && !FullscreenHidden) PollPasswordFocus(now);
         TickFocus(now);
         if (Progress.Tick(now, IsVisible && !paused && !FullscreenHidden) && settings != null)
@@ -2351,6 +2358,7 @@ internal sealed partial class PetWindow : Window
         AutoHideFullscreen = saved.Length >= 18 && saved[17] == "1";
         DockEnabled = saved.Length >= 19 && saved[18] == "1";
         artwork.Docked = DockEnabled && saved.Length >= 20 && saved[19] == "1";
+        ClickEffectsEnabled = saved.Length < 21 || saved[20] != "0";
         if (saved.Length >= 5)
         {
             var savedRole = Array.FindIndex(artwork.Roles, role => role.Id == saved[4]);
@@ -2379,7 +2387,7 @@ internal sealed partial class PetWindow : Window
         var saved = Array.ConvertAll(new[] {handoff == null ? Left : handoffLeft,
             (handoff == null ? Top : handoffTop) + Headroom, desiredSize, showKeyBubbles ? 1d : 0d},
             value => value.ToString(CultureInfo.InvariantCulture));
-        Array.Resize(ref saved, 20);
+        Array.Resize(ref saved, 21);
         saved[4] = artwork.Roles[artwork.RoleIndex].Id;
         saved[5] = ShowPeripherals ? "1" : "0";
         saved[6] = PrivacyMode ? "1" : "0";
@@ -2396,6 +2404,7 @@ internal sealed partial class PetWindow : Window
         saved[17] = AutoHideFullscreen ? "1" : "0";
         saved[18] = DockEnabled ? "1" : "0";
         saved[19] = artwork.Docked && !artwork.OnWindowEdge ? "1" : "0";
+        saved[20] = ClickEffectsEnabled ? "1" : "0";
         File.WriteAllLines(positionFile, saved);
     }
 }

@@ -1,6 +1,7 @@
 ﻿using System;
 using System.IO;
 using System.IO.Compression;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -22,7 +23,8 @@ internal sealed class PetSettings : Window
     private readonly RadioButton[] roles;
     private readonly Slider scale, opacity, keyboardVolume, mouseVolume;
     private readonly CheckBox autoUpdates;
-    private readonly CheckBox keyboard, bubbles, sound, quickSound, pause, pass, privacy, topmost, autoHide, dock;
+    private readonly CheckBox keyboard, bubbles, sound, quickSound, pause, pass, privacy, topmost, autoHide, dock, liquidCursor;
+    private readonly CheckBox clickEffects;
     private readonly RadioButton eco, smooth;
     private readonly ComboBox screens;
     private static readonly string[] OutfitNames = { "无服装", "圣诞奶蛋", "云朵天使", "奶油蝴蝶结", "晚安奶蛋", "温泉蛋" };
@@ -38,6 +40,7 @@ internal sealed class PetSettings : Window
     private EggOutfit previewOutfit;
     private EggColor previewColor;
     private bool refreshing;
+    private bool cursorSwitching, quitAfterCursorSwitch;
     private const double PanelWidth = 344, PanelHeight = 516;
 
     // Keep click and work-area coordinates in the same native pixel space.
@@ -304,6 +307,20 @@ internal sealed class PetSettings : Window
         privacy = AddSwitch(Find<StackPanel>("PrivacyRows"), "隐私模式", "隐藏键名和真实落点，暂停气泡与音效。", pet.SetPrivacy);
 
         var pointer = Find<StackPanel>("PointerRows");
+        liquidCursor = AddSwitch(inputs, "奶蛋液态指针", "退出桌宠后仍生效；卸载前请关闭开关，恢复原指针。开发预览不可用。", SetLiquidCursor);
+        clickEffects = AddSwitch(inputs, "点击特效", "奶蛋指针按下变软，松开溅出奶滴。", pet.SetClickEffects);
+        RefreshCursor();
+        Activated += (s, e) => RefreshCursor();
+        // Keep the window and its mutex alive until the system cursor transaction ends.
+        pet.Closing += DeferQuitDuringCursorSwitch;
+        Closed += (s, e) => pet.Closing -= DeferQuitDuringCursorSwitch;
+        Closing += (s, e) => {
+            if (cursorSwitching)
+            {
+                e.Cancel = true;
+                Dispatcher.BeginInvoke(DispatcherPriority.Normal, new Action(Dismiss));
+            }
+        };
         topmost = AddSwitch(pointer, "桌宠置顶", "让角色保持在普通窗口上方。", pet.SetAlwaysOnTop);
         pass = AddSwitch(pointer, "鼠标穿透", "点桌宠的位置时，操作下方窗口。", pet.SetPassthrough);
         autoHide = AddSwitch(pointer, "全屏时隐藏", "进入全屏后暂时隐藏并静音，退出后恢复。", pet.SetAutoHideFullscreen);
@@ -350,6 +367,7 @@ internal sealed class PetSettings : Window
                 for (int j = 0; j < pages.Length; j++)
                     pages[j].Visibility = j == selected ? Visibility.Visible : Visibility.Collapsed;
                 if (selected == 2) RefreshProgress();
+                if (selected == 1 || selected == 3) RefreshCursor();
                 if (selected == 3) RefreshDisplays();
                 Find<ScrollViewer>("PageScroll").ScrollToHome();
             };
@@ -654,7 +672,63 @@ internal sealed class PetSettings : Window
         Find<Button>("MoveDisplay").IsEnabled = all.Length > 0;
     }
 
-    private static BitmapSource LoadBrandLogo()
+    // The shipped wordmark and the optional open-source placeholder are different art.
+    // Only overlay the known wordmark. Keep third-party/custom logos entirely intact.
+    private static bool IsStockPanelWordmark()
+    {
+        var path = Path.Combine(Naidan.Home, "素材", "panel-brand.png");
+        try
+        {
+            var file = new FileInfo(path);
+            if (!file.Exists || file.Length != 219746) return false;
+            using (var stream = file.OpenRead())
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+                return Convert.ToBase64String(sha.ComputeHash(stream))
+                    == "W02NJdHsqzABqbMg3HOU2HRXP/oIvX2fbR2q6usw7dM=";
+        }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+        catch (System.Security.Cryptography.CryptographicException) { return false; }
+    }
+
+    // Native WPF outline for the last glyph (哇), in the artist's 2048 x 682 design grid.
+    // The original egg, first two glyphs and English lettering are drawn unchanged.
+    private const string FooterWaOutline =
+        "M 1458.5,266 Q 1458.5,259 1466,259 L 1513.5,259 Q 1520.5,259 1520.5,266 "
+        + "L 1520.5,342 Q 1520.5,348.5 1513.5,348.5 L 1465.5,348.5 Q 1458.5,348.5 1458.5,342 Z "
+        + "M 1593.5,222.5 L 1593.5,310.5 M 1555.5,257.5 L 1635.5,257.5 M 1543.5,310.5 L 1653.5,310.5 "
+        + "M 1593.5,335 L 1593.5,420 M 1550.5,362 L 1640.5,362 M 1539.5,420 L 1653.5,420";
+
+    private static ImageSource DrawFooterWordmark(CroppedBitmap art, int width, int height, int left, int top)
+    {
+        if (!IsStockPanelWordmark()) return art;
+        double sx = width / 2048.0, sy = height / 682.0;
+        var viewport = new Rect(0, 0, art.PixelWidth, art.PixelHeight);
+        // Mask only the old third Chinese glyph, never the first line's two other glyphs
+        // or the separate NAIDANWA line. This composition changes no asset on disk.
+        var oldGlyph = new Rect(1424 * sx - left, 198 * sy - top, 254 * sx, 248 * sy);
+        var keep = new CombinedGeometry(GeometryCombineMode.Exclude,
+            new RectangleGeometry(viewport), new RectangleGeometry(oldGlyph));
+        var ink = new Pen(new SolidColorBrush(Color.FromRgb(160, 133, 91)), 17.5);
+        ink.StartLineCap = ink.EndLineCap = PenLineCap.Round;
+        ink.LineJoin = PenLineJoin.Round;
+        var group = new DrawingGroup();
+        using (var dc = group.Open())
+        {
+            dc.DrawRectangle(Brushes.Transparent, null, viewport);
+            dc.PushClip(keep);
+            dc.DrawImage(art, viewport);
+            dc.Pop();
+            dc.PushTransform(new MatrixTransform(sx, 0, 0, sy, -left, -top));
+            dc.DrawGeometry(null, ink, Geometry.Parse(FooterWaOutline));
+            dc.Pop();
+        }
+        var image = new DrawingImage(group);
+        image.Freeze();
+        return image;
+    }
+
+    private static ImageSource LoadBrandLogo()
     {
         BitmapSource original;
         try { original = Artwork.Load("panel-brand.png", 350); }
@@ -684,7 +758,7 @@ internal sealed class PetSettings : Window
         var ink = BitmapSource.Create(width, height, original.DpiX, original.DpiY, PixelFormats.Bgra32, null, bytes, stride);
         var trimmed = new CroppedBitmap(ink, new Int32Rect(left, top, right - left + 1, bottom - top + 1));
         trimmed.Freeze();
-        return trimmed;
+        return DrawFooterWordmark(trimmed, width, height, left, top);
     }
 
     private static BitmapSource Portrait(CharacterArt art)
@@ -727,6 +801,74 @@ internal sealed class PetSettings : Window
         return toggle;
     }
 
+    private void DeferQuitDuringCursorSwitch(object sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (!cursorSwitching) return;
+        e.Cancel = true;
+        quitAfterCursorSwitch = true;
+    }
+
+    private void RefreshCursor()
+    {
+        // Do not read partially updated registry state while the worker is changing it.
+        if (cursorSwitching) return;
+        bool wasRefreshing = refreshing;
+        refreshing = true;
+        try
+        {
+            liquidCursor.IsChecked = NaidanCursor.Enabled;
+            liquidCursor.IsEnabled = NaidanCursor.CanToggle;
+            clickEffects.IsEnabled = NaidanCursor.CanChangeSystem;
+        }
+        finally { refreshing = wasRefreshing; }
+    }
+
+    private void ReportCursorError(Exception error)
+    {
+        MessageBox.Show(this, error.Message, "无法切换奶蛋指针", MessageBoxButton.OK, MessageBoxImage.Warning);
+    }
+
+    internal bool CursorSwitching { get { return cursorSwitching; } }
+
+    private async void SetLiquidCursor(bool enabled)
+    {
+        if (cursorSwitching || !NaidanCursor.CanToggle) return;
+        pet.CancelClicks();
+        cursorSwitching = true;
+        liquidCursor.IsEnabled = false;
+        Exception error = null;
+        bool applied = false;
+        try
+        {
+            // Extracting 24MB of ANI files and reloading the Windows cursor scheme must
+            // not run on the animation/keyboard/mouse dispatcher.
+            await Task.Run(() => NaidanCursor.SetEnabled(enabled));
+            applied = true;
+        }
+        catch (Exception ex) { error = ex; }
+        finally
+        {
+            cursorSwitching = false;
+            liquidCursor.IsEnabled = NaidanCursor.CanToggle;
+            try { RefreshCursor(); }
+            catch (Exception ex)
+            {
+                if (error == null) error = ex;
+                bool wasRefreshing = refreshing;
+                refreshing = true;
+                try { liquidCursor.IsChecked = applied ? enabled : !enabled; }
+                finally { refreshing = wasRefreshing; }
+            }
+        }
+
+        if (error != null) ReportCursorError(error);
+        if (quitAfterCursorSwitch)
+        {
+            quitAfterCursorSwitch = false;
+            pet.Close();
+        }
+    }
+
     internal void RefreshState()
     {
         refreshing = true;
@@ -755,6 +897,7 @@ internal sealed class PetSettings : Window
             mouseVolume.Value = pet.MouseVolume;
             autoHide.IsChecked = pet.AutoHideFullscreen;
             dock.IsChecked = pet.DockEnabled;
+            clickEffects.IsChecked = pet.ClickEffectsEnabled;
             bubbles.IsEnabled = pet.ShowPeripherals && !pet.PrivacyMode;
             sound.IsEnabled = quickSound.IsEnabled = mouseVolume.IsEnabled = !pet.PrivacyMode;
             keyboardVolume.IsEnabled = pet.ShowPeripherals && !pet.PrivacyMode;
@@ -1152,7 +1295,7 @@ internal sealed class PetSettings : Window
    </Border>
    <TextBlock Name='UsageNotice' FontSize='11' Foreground='{StaticResource Muted}'
     Margin='2,0,2,8' TextWrapping='Wrap' TextAlignment='Center'
-    Text='自有代码采用 MIT 许可，品牌和素材另行授权。合作请联系抖音：奶蛋蛙。'/>
+    Text='自有代码采用 MIT 许可，品牌和素材另行授权。如需帮助联系抖音:奶蛋哇。'/>
   </StackPanel>
  </StackPanel>
 </ScrollViewer>
@@ -1164,7 +1307,7 @@ internal sealed class PetSettings : Window
   <TextBlock Name='Status' Foreground='{StaticResource Muted}' FontSize='11' VerticalAlignment='Center' TextTrimming='CharacterEllipsis'/>
   <Image Name='BrandLogo' Grid.Column='1' Width='70' Height='23' Margin='5,0'
    VerticalAlignment='Center' Stretch='Uniform' RenderOptions.BitmapScalingMode='HighQuality'
-   IsHitTestVisible='False' AutomationProperties.Name='奶蛋蛙 NAIDANWA 标志'/>
+   IsHitTestVisible='False' AutomationProperties.Name='奶蛋哇 NAIDANWA 标志'/>
   <Button Name='QuitPet' Grid.Column='2' HorizontalAlignment='Right' Content='退出桌宠' Style='{StaticResource QuietButton}' Foreground='#963E31'/>
  </Grid>
 </Border>

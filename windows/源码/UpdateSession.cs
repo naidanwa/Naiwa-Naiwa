@@ -115,7 +115,9 @@ internal sealed class UpdateSession
         Available = result;
         noticeAt = double.NegativeInfinity;
         Status = result == null ? "没有发现可升级的 Windows 安装包。" : "发现新版 " + result.Tag;
-        if (!automaticRequest && CanAnnounce) MarkAnnounced();
+        // The panel already shows a successful manual result, including when automatic
+        // checks are off. Acknowledge the tag without changing the user's preference.
+        if (!automaticRequest && Available != null && Available.Tag != announced) MarkAnnounced();
     }
 
     private void MarkAnnounced()
