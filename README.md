@@ -4,9 +4,9 @@
 
 把奶蛙、奶蛋和小奶蛙放在桌面上，陪你工作、学习和摸鱼。
 
-<a href="https://github.com/naidanwa/Naiwa-Naiwa/releases/download/v0.4.1-preview/Naidanwa-0.4.1-preview-Windows-x64-setup.exe"><img src="https://img.shields.io/badge/下载奶蛙桌宠-Windows_10%2F11-f0c45a?style=for-the-badge&amp;logo=windows" alt="下载奶蛙桌宠，适用 Windows 10 和 11 64 位"></a>
+<a href="https://github.com/naidanwa/Naiwa-Naiwa/releases/download/v0.4.2-preview/Naidanwa-0.4.2-preview-Windows-x64-setup.exe"><img src="https://img.shields.io/badge/下载奶蛙桌宠-Windows_10%2F11-f0c45a?style=for-the-badge&amp;logo=windows" alt="下载奶蛙桌宠，适用 Windows 10 和 11 64 位"></a>
 
-**[直接下载（Windows 10 / 11，64 位）](https://github.com/naidanwa/Naiwa-Naiwa/releases/download/v0.4.1-preview/Naidanwa-0.4.1-preview-Windows-x64-setup.exe)** · [看演示](#桌宠演示) · [安装说明](#下载与安装) · [所有版本](https://github.com/naidanwa/Naiwa-Naiwa/releases)
+**[直接下载（Windows 10 / 11，64 位）](https://github.com/naidanwa/Naiwa-Naiwa/releases/download/v0.4.2-preview/Naidanwa-0.4.2-preview-Windows-x64-setup.exe)** · [看演示](#桌宠演示) · [安装说明](#下载与安装) · [所有版本](https://github.com/naidanwa/Naiwa-Naiwa/releases)
 
 </div>
 
@@ -48,25 +48,25 @@
 - **一起专注**：选 15、25 或 45 分钟，让桌宠陪你计时。
 - **收集贴纸**：陪伴天数和摸头次数达到一定数量，就能在手账里解锁贴纸。
 
-## Windows 开发进度
+## Windows v0.4.2 新内容
 
-下一版 Windows 10 / 11（64 位）的 [v0.4.2 预览版源码](https://github.com/naidanwa/Naiwa-Naiwa/tree/release/v0.4.2-preview) 已更新，安装包正在准备：
+- **奶蛋液态指针**：右键桌宠进入「互动 → 键鼠反馈」，打开「奶蛋液态指针」，将系统指针换成奶蛋造型。
+- **点击特效**：同一页面可单独开关。液态指针开启时，单击有小回弹，双击出现小奶蛋；右键有涟漪。拖动、长按不会触发飞溅。
+- **隐私设置**：在隐私模式、密码输入、专注等状态下暂停点击特效。关闭桌宠后特效停止，系统指针保留；想恢复原指针或卸载桌宠，请先关闭「奶蛋液态指针」。如果找不到原指针备份，也可以在 Windows 鼠标设置里重新选择指针方案。
+- 更新面板底部标志和帮助联系方式，修复手动检查更新后重复提醒同一版本的问题。
 
-- 新增奶蛋液态指针及独立的点击特效开关，位置在控制面板的「互动 → 键鼠反馈」。
-- 更新面板底部标识及帮助联系方式，修复手动检查更新后可能重复出现同一版本提醒的问题。
-
-以上改动已经同步至源码分支。**现有 v0.4.1 下载包暂未包含这些改动。** Win7 和 Mac 仍为 v0.4.1 预览版。请以发布页的安装包和更新说明为准。
+新增功能仅适用于 Windows 10 / 11 的 v0.4.2 预览版。
 
 ## 下载与安装
 
-**目前可下载安装的版本：v0.4.1 预览。** 选你电脑对应的包：
+**Win10 / 11 最新预览版：v0.4.2。** Win7 与 Mac 仍为 v0.4.1 预览版。请按电脑系统下载对应版本。
 
-| 你的电脑 | 下载 |
+| 你的电脑 | 版本 | 下载 |
 | --- | --- |
-| Windows 10 / 11（64 位） | [下载安装包](https://github.com/naidanwa/Naiwa-Naiwa/releases/download/v0.4.1-preview/Naidanwa-0.4.1-preview-Windows-x64-setup.exe) |
-| Windows 7 SP1（64 位） | [下载免安装预览包](https://github.com/naidanwa/Naiwa-Naiwa/releases/download/v0.4.1-preview/Naidanwa-0.4.1-preview-Windows7-SP1-x64-portable.zip) |
-| Mac（苹果芯片，macOS 13 及以上） | [下载 Apple 芯片预览包](https://github.com/naidanwa/Naiwa-Naiwa/releases/download/v0.4.1-preview/Naiwa-Mac-0.4.1-preview-arm64.zip) |
-| Mac（Intel 芯片，macOS 13 及以上） | [下载 Intel 预览包](https://github.com/naidanwa/Naiwa-Naiwa/releases/download/v0.4.1-preview/Naiwa-Mac-0.4.1-preview-x64.zip) |
+| Windows 10 / 11（64 位） | v0.4.2 预览 | [下载安装包](https://github.com/naidanwa/Naiwa-Naiwa/releases/download/v0.4.2-preview/Naidanwa-0.4.2-preview-Windows-x64-setup.exe) |
+| Windows 7 SP1（64 位） | v0.4.1 预览 | [下载免安装预览包](https://github.com/naidanwa/Naiwa-Naiwa/releases/download/v0.4.1-preview/Naidanwa-0.4.1-preview-Windows7-SP1-x64-portable.zip) |
+| Mac（苹果芯片，macOS 13 及以上） | v0.4.1 预览 | [下载 Apple 芯片预览包](https://github.com/naidanwa/Naiwa-Naiwa/releases/download/v0.4.1-preview/Naiwa-Mac-0.4.1-preview-arm64.zip) |
+| Mac（Intel 芯片，macOS 13 及以上） | v0.4.1 预览 | [下载 Intel 预览包](https://github.com/naidanwa/Naiwa-Naiwa/releases/download/v0.4.1-preview/Naiwa-Mac-0.4.1-preview-x64.zip) |
 
 **Win10 / 11：**
 
@@ -82,7 +82,7 @@
 
 ### 测试状态
 
-- **Win10 / 11 安装包**：已在 GitHub 的 Windows 虚拟机验证安装、快捷方式启动、升级保留设置和卸载。未在 Win10 / 11 实机全面验证。
+- **Win10 / 11 v0.4.2 安装包**：已在 GitHub 的 Windows Server 2025 x64 虚拟机验证安装、桌面和开始菜单快捷方式启动、控制面板、卸载，以及从 v0.2.0、v0.4.0、v0.4.1 升级时保留设置；液态指针开启、退出桌宠后保留、关闭后准确恢复原指针也通过了测试。[查看验收记录](https://github.com/naidanwa/Naiwa-Naiwa/actions/runs/51803711585)。仍未全面实测真实 Win10 / 11 电脑上的动画效果、点击延迟、声音及高 DPI 显示。
 - **Win7 预览包**：已验证免登录下载、解压和文件完整性。启动条件检查、专注计时和手账保存通过云端测试，尚未在 Win7 上启动桌宠。
 - **Mac 预览包（苹果芯片和 Intel）**：两份均已验证免登录下载、解压和文件完整性。图片和音频文件可正常读取，角色动作和更新检查通过模拟测试，尚未在 Mac 上启动桌宠。
 
@@ -102,6 +102,6 @@ Win7 和 Mac 的窗口显示、拖动和实际播放声音仍待实测。
 
 ## 源码与致谢
 
-[已发布的 v0.4.1 源码](https://github.com/naidanwa/Naiwa-Naiwa/tree/v0.4.1-preview) · [Windows v0.4.2 预览版源码](https://github.com/naidanwa/Naiwa-Naiwa/tree/release/v0.4.2-preview) · [开发说明](windows/BUILD.md) · [MIT 许可证](LICENSE) · [素材说明](THIRD_PARTY_NOTICES.md)
+[Win10 / 11 v0.4.2 源码](https://github.com/naidanwa/Naiwa-Naiwa/tree/v0.4.2-preview) · [此前 v0.4.1 源码](https://github.com/naidanwa/Naiwa-Naiwa/tree/v0.4.1-preview) · [开发说明](https://github.com/naidanwa/Naiwa-Naiwa/blob/v0.4.2-preview/windows/BUILD.md) · [MIT 许可证](LICENSE) · [素材说明](THIRD_PARTY_NOTICES.md)
 
 自有代码按 MIT 许可开放，可以按许可证使用、修改和再分发（包括商业用途）。品牌标识、角色原画、动画、声音及页面演示图不随源码一起授权，使用这些内容请另行确认授权。感谢 [KuroCat](https://github.com/qianyiai/KuroCat) 为键鼠反馈和更新方式提供参考。
