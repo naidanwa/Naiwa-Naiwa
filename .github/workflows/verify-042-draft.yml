@@ -18,11 +18,11 @@ jobs:
       EXPECTED_SIZE: '37402536'
       EXPECTED_DRAFT: 'untagged-eb03c17c4299cd340999'
       EXPECTED_FILE: Naidanwa-0.4.2-preview-Windows-x64-setup.exe
-      SOURCE_SHA: 6da95173b26df118466078da12c65f440c576bdf
+      SOURCE_SHA: 3e9271cd0c156f1c5cbfc7bd564b7d5d0787256e
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
-          ref: 6da95173b26df118466078da12c65f440c576bdf
+          ref: 3e9271cd0c156f1c5cbfc7bd564b7d5d0787256e
           persist-credentials: false
       - name: Download verified draft asset (private until release)
         shell: pwsh
