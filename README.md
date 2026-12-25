@@ -2,11 +2,11 @@
 
 # 奶蛙桌宠 · Naiwa-Naidan
 
-你敲键盘，它跟着敲；你动鼠标，它抬头看。
+把奶蛙、奶蛋和小奶蛙放在桌面上，陪你工作、学习和摸鱼。
 
 <a href="https://github.com/naidanwa/Naiwa-Naiwa/releases/download/v0.4.1-preview/Naidanwa-0.4.1-preview-Windows-x64-setup.exe"><img src="https://img.shields.io/badge/下载奶蛙桌宠-Windows_10%2F11-f0c45a?style=for-the-badge&amp;logo=windows" alt="下载奶蛙桌宠，适用 Windows 10 和 11 64 位"></a>
 
-**[直接下载](https://github.com/naidanwa/Naiwa-Naiwa/releases/download/v0.4.1-preview/Naidanwa-0.4.1-preview-Windows-x64-setup.exe)** · [看演示](#桌宠演示) · [安装说明](#下载与安装) · [所有版本](https://github.com/naidanwa/Naiwa-Naiwa/releases)
+**[直接下载（Windows 10 / 11，64 位）](https://github.com/naidanwa/Naiwa-Naiwa/releases/download/v0.4.1-preview/Naidanwa-0.4.1-preview-Windows-x64-setup.exe)** · [看演示](#桌宠演示) · [安装说明](#下载与安装) · [所有版本](https://github.com/naidanwa/Naiwa-Naiwa/releases)
 
 </div>
 
@@ -42,15 +42,24 @@
 
 ## 奶蛙能做什么
 
-- **陪你打字**：桌宠跟着键盘和鼠标动。右键点角色，可以换奶蛙、奶蛋或小奶蛙，也能调大小、开关声音。
+- **陪你打字（Windows）**：桌宠跟着键盘和鼠标动。右键点角色打开控制面板，可以切换角色、调节大小、开关声音。
 - **大笑和马步**：双击奶蛙的肚子，它会捧腹大笑，最后扎个马步。
 - **给奶蛋换装**：颜色和衣服可以分开选。
 - **一起专注**：选 15、25 或 45 分钟，让桌宠陪你计时。
 - **收集贴纸**：陪伴天数和摸头次数达到一定数量，就能在手账里解锁贴纸。
 
+## Windows 开发进度
+
+下一版 Windows 10 / 11（64 位）的 [v0.4.2 预览版源码](https://github.com/naidanwa/Naiwa-Naiwa/tree/release/v0.4.2-preview) 已更新，安装包正在准备：
+
+- 新增奶蛋液态指针及独立的点击特效开关，位置在控制面板的「互动 → 键鼠反馈」。
+- 更新面板底部标识及帮助联系方式，修复手动检查更新后可能重复出现同一版本提醒的问题。
+
+以上改动已经同步至源码分支。**现有 v0.4.1 下载包暂未包含这些改动。** Win7 和 Mac 仍为 v0.4.1 预览版。请以发布页的安装包和更新说明为准。
+
 ## 下载与安装
 
-**当前版本：v0.4.1 预览。** 选你电脑对应的包：
+**目前可下载安装的版本：v0.4.1 预览。** 选你电脑对应的包：
 
 | 你的电脑 | 下载 |
 | --- | --- |
@@ -62,8 +71,8 @@
 **Win10 / 11：**
 
 1. 点页面上方的「直接下载」，打开下载好的安装文件。
-2. 想从桌面打开，就在安装时勾选「创建桌面快捷方式」。没勾选也可以在开始菜单搜索「奶蛋蛙桌宠」。
-3. 打开后，**右键点桌宠**，就能看到控制面板。
+2. 想从桌面打开，就在安装时勾选「创建桌面快捷方式」（Create a desktop shortcut）。没勾选也可以在开始菜单搜索「奶蛋蛙桌宠」。
+3. 打开后，**右键点桌宠**，就能看到控制面板。Windows 10 / 11 版需要 .NET Framework 4.8 或更新版本，安装包未签名。
 
 **Win7：** 完整解压后运行 `Start-Naiwa-Win7.cmd`。需要 .NET Framework 4.8 和 `D3DCompiler_47.dll`（Windows 组件）。
 
@@ -87,10 +96,12 @@ Win7 和 Mac 的窗口显示、拖动和实际播放声音仍待实测。
 
 共享屏幕或输入敏感内容前，可以打开隐私模式，避免按键出现在桌面气泡里。检查更新不会上传按键、设置或手账记录。
 
-遇到问题可以到 [问题反馈](https://github.com/naidanwa/Naiwa-Naiwa/issues) 留言，附上系统版本、桌宠版本和遇到的问题。Mac 用户也请注明是苹果芯片还是 Intel。
+如需帮助联系抖音:奶蛋哇
+
+也可以到 [问题反馈](https://github.com/naidanwa/Naiwa-Naiwa/issues) 留言，附上系统版本、桌宠版本和遇到的问题。Mac 用户也请注明是苹果芯片还是 Intel。
 
 ## 源码与致谢
 
-[本版源码](https://github.com/naidanwa/Naiwa-Naiwa/tree/v0.4.1-preview) · [开发说明](windows/BUILD.md) · [MIT 许可证](LICENSE) · [素材说明](THIRD_PARTY_NOTICES.md)
+[已发布的 v0.4.1 源码](https://github.com/naidanwa/Naiwa-Naiwa/tree/v0.4.1-preview) · [Windows v0.4.2 预览版源码](https://github.com/naidanwa/Naiwa-Naiwa/tree/release/v0.4.2-preview) · [开发说明](windows/BUILD.md) · [MIT 许可证](LICENSE) · [素材说明](THIRD_PARTY_NOTICES.md)
 
-自有代码按 MIT 发布。原版角色图、动画和声音随安装包提供，不随代码一起授权。页面展示图仅用于介绍桌宠，也不适用代码的 MIT 许可。感谢 [KuroCat](https://github.com/qianyiai/KuroCat) 为键鼠反馈和更新方式提供参考。
+自有代码按 MIT 许可开放，可以按许可证使用、修改和再分发（包括商业用途）。品牌标识、角色原画、动画、声音及页面演示图不随源码一起授权，使用这些内容请另行确认授权。感谢 [KuroCat](https://github.com/qianyiai/KuroCat) 为键鼠反馈和更新方式提供参考。
