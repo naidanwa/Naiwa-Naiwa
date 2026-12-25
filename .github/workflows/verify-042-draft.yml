@@ -3,10 +3,13 @@ on:
   push:
     branches: ['release/v0.4.2-preview']
     paths: ['.github/workflows/verify-042-draft.yml']
-permissions:
-  contents: read
+permissions: {}
 jobs:
   exact-candidate:
+    # A draft is visible only to a push-authorized identity. This one-time
+    # job uses its token for GET requests only; no repository writes.
+    permissions:
+      contents: write
     if: github.repository == 'naidanwa/Naiwa-Naiwa' && github.ref == 'refs/heads/release/v0.4.2-preview'
     runs-on: windows-2025
     timeout-minutes: 25
@@ -28,12 +31,24 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           if ((git rev-parse HEAD).Trim() -ne $env:SOURCE_SHA) { throw 'Wrong tested source commit.' }
-          # Owner's draft page showed this exact URL and matching digest. The
-          # read-only token could not list drafts; try its authorized direct asset link.
-          $headers=@{Authorization='Bearer '+$env:GITHUB_TOKEN; Accept='application/octet-stream'}
-          $link='https://github.com/naidanwa/Naiwa-Naiwa/releases/download/untagged-eb03c17c4299cd340999/Naidanwa-0.4.2-preview-Windows-x64-setup.exe'
-          $download=Join-Path $env:RUNNER_TEMP $env:EXPECTED_FILE
-          Invoke-WebRequest -Uri $link -Headers $headers -OutFile $download -MaximumRedirection 4 -TimeoutSec 90
+          $headers = @{Authorization='Bearer '+$env:GITHUB_TOKEN; Accept='application/vnd.github+json'; 'X-GitHub-Api-Version'='2022-11-28'}
+          try {
+            $api='https://api.github.com/repos/naidanwa/Naiwa-Naiwa'
+            $all=Invoke-RestMethod -Uri "$api/releases?per_page=100" -Headers $headers
+            $drafts=@($all | Where-Object { $_.draft -and $_.prerelease -and $_.name -ceq '奶蛙桌宠 v0.4.2-preview · Windows 10 / 11 x64' -and ($_.tag_name -ceq 'v0.4.2-preview' -or $_.tag_name -ceq $env:EXPECTED_DRAFT -or $_.html_url.EndsWith("/"+$env:EXPECTED_DRAFT)) })
+            if ($drafts.Count -ne 1) { throw 'Exactly one matching unpublished preview required.' }
+            $r=$drafts[0]
+            $matches=@($r.assets | Where-Object {$_.name -ceq $env:EXPECTED_FILE})
+            if ($matches.Count -ne 1) { throw 'Exactly one matching draft installer required.' }
+            $a=$matches[0]
+            if ($a.state -ne 'uploaded' -or $a.size -ne [long]$env:EXPECTED_SIZE -or $a.digest -ne ('sha256:'+$env:EXPECTED_SHA)) { throw 'Draft asset metadata mismatch.' }
+            $headers.Accept='application/octet-stream'
+            $download=Join-Path $env:RUNNER_TEMP $env:EXPECTED_FILE
+            Invoke-WebRequest -Uri "$api/releases/assets/$($a.id)" -Headers $headers -OutFile $download -MaximumRedirection 4 -TimeoutSec 90
+          } finally {
+            $headers.Clear()
+            Remove-Item Env:GITHUB_TOKEN -ErrorAction SilentlyContinue
+          }
           if ((Get-Item -LiteralPath $download).Length -ne [long]$env:EXPECTED_SIZE -or (Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash -ne $env:EXPECTED_SHA) { throw 'Actual downloaded candidate bytes differ.' }
           "VERIFIED DRAFT ASSET: SHA256 $env:EXPECTED_SHA" | Write-Output
       - name: Run exact Windows clean install, cursor restore and upgrade acceptance
